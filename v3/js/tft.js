@@ -363,7 +363,7 @@ function drawMenu(g) {
     let v = String(it.get()); g.font = '600 11.5px ' + TFONT; while (g.measureText(v).width > 190 && v.length > 4) v = v.slice(0, -2) + '…';
     tx(g, v, TW - (it.ro ? 10 : 60), y + 15, 11.5, sel ? '#fff' : it.ro ? '#9fd4ff' : '#ffd36b', 'right', 600);
     if (!it.ro) { tx(g, '◀', TW - 50, y + 15, 12, '#9fc3ff', 'center', 700); tx(g, '▶', TW - 14, y + 15, 12, '#9fc3ff', 'center', 700); }
-    hit(0, y, TW - 100, rh - 1, () => { MENU.sel = i; }, 'mrow');
+    hit(0, y, TW - 100, rh - 1, () => { MENU.sel = i; }, 'mrow:' + i);
     if (!it.ro) hit(TW - 100, y, 100, rh - 1, null, 'marrow:' + i);
   }
 }
@@ -430,7 +430,8 @@ function tftBind() {
     if (d.scope) { if (!d.moved) { const tv = tvView(); setFreq(tftSnap(tv.vs + p.x / TW * tv.span), { fromScope: true }); } return; }
     const h = hitAt(p);
     if (h && h.tag && h.tag.startsWith('marrow:')) { MENU.sel = +h.tag.slice(7); menuTurn(p.x < TW - 50 ? -1 : 1); return; }
-    if (h && h.fn && h === d.h) { h.fn(); S.dirtyUI = true; }
+    // compare by tag: drawTft makes new hit objects for every picture, also while the button is down
+    if (h && h.fn && d.h && h.tag === d.h.tag) { h.fn(); S.dirtyUI = true; }
   };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('wheel', e => {

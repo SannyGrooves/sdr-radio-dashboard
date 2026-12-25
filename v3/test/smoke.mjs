@@ -68,6 +68,20 @@ await run('rtl', async p => {
   const t = await p.evaluate(() => ({ tone: !!SND.tone, ctx: A.ctx.state, report: soundReport() }));
   check('test tone and report without the dongle', t.tone && t.ctx === 'running' && /bron: sim/.test(t.report), t);
 });
+await run('rtl', async p => {
+  // like a hand on a mouse: the button stays down for several pictures, so the screen is redrawn in between
+  const click = async tag => {
+    const at = await p.evaluate(t => { const h = T.hits.find(x => x.tag === t), r = T.cv.getBoundingClientRect(), k = r.width / TFT_RECT.w; return { x: r.left + (h.x + h.w / 2 + OX) * k, y: r.top + (h.y + h.h / 2 + OY) * k }; }, tag);
+    await p.mouse.move(at.x, at.y); await p.mouse.down(); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(100);
+  };
+  const mode = () => p.evaluate(() => modeText()), all = ['USB', 'LSB', 'CW', 'CW-R', 'AM', 'FM', 'WFM', 'D-STAR', 'P25', 'NXDN', 'dPMR', 'DCR'], got = [];
+  await p.evaluate(() => setMode('wfm')); for (let i = 0; i < all.length; i++) { await click('mode'); got.push(await mode()); }
+  check('a normal click on the mode box selects every mode', all.every(m => got.includes(m)), got);
+  await p.evaluate(() => setMode('usb')); await click('soft0'); await click('soft1'); const soft = await mode(), fil = await p.evaluate(() => S.fil);
+  await click('fil'); const fil2 = await p.evaluate(() => S.fil);
+  await click('soft0'); await click('soft0'); await click('soft0'); await p.click('#k_menu'); await p.waitForTimeout(100); await click('mrow:3'); const sel = await p.evaluate(() => MENU.sel);
+  check('soft keys, FIL and menu rows react to a normal click', soft === 'LSB' && fil2 !== fil && sel === 3, { soft, fil, fil2, sel });
+});
 const logFile = new URL('../.run/console.log', import.meta.url), flag = new URL('../.run/log-on', import.meta.url);
 const post = headers => fetch(new URL('log', base), { method: 'POST', headers, body: 'smoke\x1b[31m\n' });
 check('the event log is on', (await (await fetch(new URL('log', base))).text()).trim() === 'on', '');
