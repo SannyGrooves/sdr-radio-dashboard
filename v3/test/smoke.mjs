@@ -114,6 +114,18 @@ await run('rtl', async p => {
   await p.evaluate(() => soundFix('mode')); await p.waitForTimeout(600);
   check('points out AM on the FM broadcast band', m === 'mode' && await p.evaluate(() => S.mode === 'wfm' && !soundProblem()), m);
 });
+await run('rtl', async p => {      // like turning the filter control: every width and mode, sound must stay
+  await p.waitForTimeout(2000); const bad = [];
+  for (const mode of ['wfm', 'fm', 'am', 'usb', 'cw', 'wfm']) {
+    await p.evaluate(m => setMode(m), mode);
+    for (const fac of [0.3, 1.5, 1.5, 1.5, 1.5, 1.5, 0.5, 0.5]) {
+      await p.evaluate(f => setFilterScale(f), fac); await p.waitForTimeout(450);
+      const r = await p.evaluate(() => { A.an.getFloatTimeDomainData(A.tbuf); let s = 0; for (const v of A.tbuf) s += Math.abs(v); return { s, hi: S.hi }; });
+      if (!(r.s > 0.01)) bad.push([mode, r]);
+    }
+  }
+  check('sound stays on at every filter width and mode', !bad.length, bad.slice(0, 5));
+});
 { // the worker file cannot be loaded at first (server restarting)
   const page = await (await browser.newContext()).newPage(); let n = 0;
   await page.route('**/dsp-worker.js', r => ++n <= 2 ? r.abort() : r.continue());

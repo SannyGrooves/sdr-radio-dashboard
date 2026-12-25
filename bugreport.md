@@ -180,6 +180,15 @@ The file stays on your computer. It holds the browser version and tuned frequenc
 - The report has a line "verwerking" (last answer, restarts, queue).
 - The sound check points out AM, SSB and so on in the FM broadcast band (87.5 to 108 MHz), with a button to WFM.
 
+## Update: no sound after changing the filter width
+
+- **Cause:** a wider filter can need a higher internal rate, so the resampler got a longer kernel while it still held
+  the few samples kept for the old one. It then read before the start of its buffer and produced an invalid number
+  (NaN). That number stayed in the audio filters forever: silence until the page was reloaded. Changing mode could do the same.
+- **Fix:** the resampler starts with an empty buffer when its rate changes. As a safety net, signal processing now checks each block
+  and starts its filters again if an invalid number ever appears.
+- This does not explain the "gemeten 0" report above: with this bug the measurements went on.
+
 ## Still open
 
 - **No test with a real dongle** on any system. The simulated one cannot show USB driver problems, such as Zadig on
