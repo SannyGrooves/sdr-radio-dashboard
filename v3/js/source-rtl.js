@@ -4,6 +4,7 @@
  * Tuner/demodulator programming: the vendored webrtlsdr driver (js/vendor/webrtlsdr.js, Apache-2.0),
  * loaded on first use. Bulk reading is done here so we can keep several transferIn() calls in
  * flight and handle 'stall' / 'babble' / unplug ourselves.
+ * The app uses RtlUsb (below): RtlSource in usb-worker.js, or on the main thread if that is impossible.
  * Every USB call has a timeout; a failure never leaves a half-open device behind (close()).
  * ========================================================================= */
 const RTL_FILTERS = [{ vendorId: 0x0bda, productId: 0x2832 }, { vendorId: 0x0bda, productId: 0x2838 }];
@@ -12,6 +13,8 @@ const RTL_GAINS = [0.0, 0.9, 1.4, 2.7, 3.7, 7.7, 8.7, 12.5, 14.4, 15.7, 16.6, 19
 /* valid RTL2832U rates: 225-300 kS/s and 0.9-3.2 MS/s */
 const RTL_RATES = [250000, 1024000, 1400000, 1800000, 1920000, 2048000, 2400000, 2560000, 2880000, 3200000];
 const RTL_RATE_WARN = 2400000;
+const RTL_RATE_SAFE = 1024000;
+const RTL_MAX_QUEUE = 8;      // blocks of 32 ms waiting for the DSP
 function rtlRateValid(r) { return (r > 225000 && r <= 300000) || (r > 900000 && r <= 3200000); }
 
 class UsbTimeout extends Error { constructor(what, ms) { super(what + ': geen antwoord na ' + ms + ' ms'); this.name = 'TimeoutError'; } }
@@ -26,9 +29,9 @@ class RtlSource extends Emitter {
     this.dev = null; this.rtl = null; this.lib = null; this.state = 'idle';
     this.rate = 2048000; this.center = 100e6; this.pending = null; this.want = null;
     this.gain = null; this.ppm = 0; this.biasTee = false; this.direct = false; this.offsetTune = true;
-    this.inflight = 3; this.gen = 0; this.inFlightNow = 0; this.skip = 0; this.fail = 0;
-    this.q = Promise.resolve(); this.tunerName = ''; this.v4 = false; this.onIQ = null;
-    this.stats = { bytes: 0, t: 0, rate: 0, stalls: 0, babbles: 0, short: 0, lastData: 0 };
+    this.inflight = 8; this.gen = 0; this.inFlightNow = 0; this.skip = 0; this.fail = 0;
+    this.q = Promise.resolve(); this.tunerName = ''; this.v4 = false; this.port = null; this.queued = 0; this.wdAt = 0;
+    this.stats = { bytes: 0, t: 0, rate: 0, stalls: 0, babbles: 0, dropped: 0, lastData: 0 };
   }
   /* why WebUSB cannot be used here, or '' */
   static unsupportedReason() {
@@ -42,7 +45,13 @@ class RtlSource extends Emitter {
     return '';
   }
   /* serialise all control-transfer work (I2C repeater sequences must not interleave) */
-  ctl(fn, ms, what) { const p = this.q.then(() => withTimeout(fn(), ms || 3000, what || 'USB')); this.q = p.catch(() => {}); return p; }
+  ctl(fn, ms, what) {
+    let real = null;
+    const p = this.q.then(() => { real = fn(); return withTimeout(real, ms || 3000, what || 'USB'); });
+    // a timed-out call cannot be cancelled: give it time to finish, or its transfers mix with the next call
+    this.q = p.catch(e => e instanceof UsbTimeout ? withTimeout(real, 4000, what).catch(() => {}) : undefined);
+    return p;
+  }
   bufBytes() { return Math.max(16384, Math.round(this.rate * 2 * 0.032 / 512) * 512); }
 
   async open(device) {
@@ -80,12 +89,22 @@ class RtlSource extends Emitter {
       throw e;
     }
   }
+  /* IQ blocks go to the DSP worker over this port; every block is acknowledged when it is processed */
+  setPort(port) { this.port = port; this.queued = 0; port.onmessage = e => { if (e.data && e.data.ack) this.queued = Math.max(0, this.queued - 1); }; }
+  deliver(buf) {
+    if (!this.port) return;
+    if (this.queued >= RTL_MAX_QUEUE) { this.stats.dropped++; return; }   // the DSP is behind: drop, never pile up memory and delay
+    this.queued++;
+    this.port.postMessage({ type: 'iq', buf, fmt: 'u8', rate: this.rate, center: this.center, src: 'rtl', t: performance.timeOrigin + performance.now() }, [buf]);
+  }
   startLoop() {
-    this.running = true; const gen = ++this.gen;
-    this.fail = 0; this.skip = 1; this.stats.lastData = performance.now(); this.stats.t = performance.now(); this.stats.bytes = 0;
-    for (let i = 0; i < this.inflight; i++) this.issue(gen);
+    this.running = true; this.recovering = false; this.fail = 0;
+    this.stats.lastData = this.stats.t = this.wdAt = performance.now(); this.stats.bytes = 0;
+    this.issueAll();
     clearInterval(this.wd); this.wd = setInterval(() => this.watchdog(), 250);
   }
+  /* new generation of reads: results of older reads are ignored */
+  issueAll() { const gen = ++this.gen; this.skip = 1; for (let i = 0; i < this.inflight; i++) this.issue(gen); }
   issue(gen) {
     if (!this.running || gen !== this.gen || !this.dev) return;
     this.inFlightNow++;
@@ -95,42 +114,43 @@ class RtlSource extends Emitter {
   }
   onResult(gen, r) {
     if (gen !== this.gen || !this.running) return;
-    if (r.status === 'ok') {
-      this.fail = 0;
-      const d = r.data; if (!d || !d.byteLength) { this.issue(gen); return; }
-      this.stats.lastData = performance.now(); this.stats.bytes += d.byteLength;
-      if (d.byteLength < this.bufBytes()) this.stats.short++;
-      if (this.skip > 0) this.skip--;
-      else if (this.onIQ) {
-        const buf = (d.byteOffset === 0 && d.byteLength === d.buffer.byteLength) ? d.buffer : d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength);
-        this.onIQ(buf, { rate: this.rate, center: this.center });
-      }
-      this.issue(gen);
-    } else if (r.status === 'stall') {
-      this.stats.stalls++; this.fail++; console.warn('RTL-SDR: transferIn stall -> clearHalt');
-      withTimeout(this.dev.clearHalt('in', 1), 2000, 'clearHalt').then(() => this.issue(gen), e => this.onXferError(gen, e));
-    } else {   // 'babble': the device sent more than asked; reset its FIFO and go on
-      this.stats.babbles++; this.fail++; console.warn('RTL-SDR: transferIn ' + r.status + ' -> resetBuffer');
-      this.ctl(() => this.rtl.resetBuffer(), 2000, 'resetBuffer').then(() => this.issue(gen), e => this.onXferError(gen, e));
+    if (r.status !== 'ok') {   // 'stall', or 'babble': the device sent more than asked
+      if (r.status === 'stall') this.stats.stalls++; else this.stats.babbles++;
+      console.warn('RTL-SDR: transferIn ' + r.status);
+      this.recover(r.status); return;
     }
-    if (this.fail > 8) this.lost('fail');
+    this.fail = 0;
+    this.issue(gen);             // queue the next read first
+    const d = r.data; if (!d || !d.byteLength) return;
+    this.stats.lastData = performance.now(); this.stats.bytes += d.byteLength;
+    if (this.skip > 0) { this.skip--; return; }
+    this.deliver((d.byteOffset === 0 && d.byteLength === d.buffer.byteLength) ? d.buffer : d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
   }
   onXferError(gen, e) {
     if (gen !== this.gen || !this.running) return;
     const msg = String(e && (e.message || e));
     console.warn('RTL-SDR transferIn fout', e);
     if ((e && e.name === 'NotFoundError') || /disconnect|no device|not found/i.test(msg)) { this.lost('unplug'); return; }
+    this.recover('error');
+  }
+  /* one repair for all reads in flight: a stall fails every one of them at the same time */
+  recover(kind) {
     if (++this.fail > 8) { this.lost('fail'); return; }
-    setTimeout(() => this.issue(gen), 30 * this.fail);
+    const gen = ++this.gen;
+    const fix = kind === 'stall' ? withTimeout(this.dev.clearHalt('in', 1), 2000, 'clearHalt')
+      : kind === 'error' ? new Promise(r => setTimeout(r, 30 * this.fail))
+        : this.ctl(() => this.rtl.resetBuffer(), 2000, 'resetBuffer');
+    fix.then(() => { if (gen === this.gen && this.running) this.issueAll(); }, e => this.onXferError(gen, e));
   }
   watchdog() {
     if (!this.running) return;
-    const now = performance.now();
+    const now = performance.now(), late = now - this.wdAt; this.wdAt = now;
+    if (late > 800) this.stats.lastData = now;     // this thread itself was blocked: that is not the dongle's fault
     if (now - this.stats.lastData > 1500) { this.lost('watchdog'); return; }
     if (now - this.stats.t >= 1000) {
-      this.stats.rate = this.stats.bytes / 2 / ((now - this.stats.t) / 1000);
-      this.stats.bytes = 0; this.stats.t = now;
-      this.emit('stats', { rate: this.stats.rate, nominal: this.rate, stalls: this.stats.stalls, babbles: this.stats.babbles });
+      const s = this.stats;
+      s.rate = s.bytes / 2 / ((now - s.t) / 1000); s.bytes = 0; s.t = now;
+      this.emit('stats', { rate: s.rate, nominal: this.rate, stalls: s.stalls, babbles: s.babbles, dropped: s.dropped, queued: this.queued });
     }
   }
   async lost(reason) {
@@ -166,15 +186,15 @@ class RtlSource extends Emitter {
           this.center = c2; this.skip = this.inFlightNow + 1;     // samples already in flight are from the old frequency
           this.emit('tuned', c2);
         }
-      } catch (e) { console.error('RTL tune', e); this.emit('error', e); }
+      } catch (e) { console.error('RTL tune', e); this.want = this.center; this.emit('error', e); }
       finally { this.tuning = null; if (this.want === this.center) this.pending = null; }
     })();
     return this.tuning;
   }
   async setRate(r) {
     if (!rtlRateValid(r)) throw new Error('ongeldige samplerate ' + r);
-    this.rate = r;
-    if (this.isOpen()) { this.rate = await this.ctl(() => this.rtl.setSampleRate(r), 3000, 'setSampleRate'); this.skip = this.inFlightNow + 1; }
+    if (!this.isOpen()) { this.rate = r; return r; }
+    this.rate = await this.ctl(() => this.rtl.setSampleRate(r), 3000, 'setSampleRate'); this.skip = this.inFlightNow + 1;
     return this.rate;
   }
   async setGain(g) { this.gain = g; if (this.isOpen()) await this.ctl(() => this.rtl.setGain(g), 3000, 'setGain'); }
@@ -200,6 +220,74 @@ class RtlSource extends Emitter {
   }
 }
 
+/* ------------------------------------------------------------------ remote control for usb-worker.js */
+/* newPort(): makes a MessageChannel to the DSP worker and returns our end */
+class RtlUsb extends RtlSource {
+  constructor(newPort) { super(); this.newPort = newPort; this.mode = ''; this.w = null; this.calls = new Map(); this.callId = 0; this.wPort = false; }
+  get remote() { return this.mode === 'worker'; }
+  call(op, args, transfer) {
+    return new Promise((res, rej) => { const id = ++this.callId; this.calls.set(id, { res, rej }); this.w.postMessage({ id, op, args: args || [] }, transfer || []); });
+  }
+  sync(st) { if (st && this.remote) { this.rate = st.rate; this.center = st.center; this.tunerName = st.tunerName; this.v4 = st.v4; if (st.state !== 'opening') this.state = st.state; } }
+  onMsg(m) {
+    if (m.id) {
+      const c = this.calls.get(m.id); this.calls.delete(m.id); this.sync(m.st); if (!c) return;
+      if (m.err) c.rej(Object.assign(new Error(m.err.message), m.err)); else c.res(m.val);
+      return;
+    }
+    if (!this.remote) return;
+    if (m.ev === 'stats' && !this.isOpen()) return;
+    this.sync(m.st);
+    if (m.ev === 'tuned') { if (this.want === m.arg) this.pending = null; }
+    else if (m.ev === 'error') { this.want = this.center; this.pending = null; }
+    else if (m.ev === 'lost') { this.state = 'idle'; this.dev = null; this.pending = null; }
+    this.emit(m.ev, m.ev === 'error' ? Object.assign(new Error(m.arg.message), m.arg) : m.arg);
+  }
+  /* can the worker open this device? ('usb' in workers: Chrome / Edge 70+) */
+  async probe(device) {
+    try {
+      if (!this.w) {
+        const mock = /[?&]mock=[^&#]*/.exec(location.search);
+        this.w = new Worker('js/usb-worker.js' + (mock ? '?' + mock[0].slice(1) : ''));
+        this.w.onmessage = e => this.onMsg(e.data);
+        this.w.onerror = e => { console.warn('USB worker', e.message); for (const c of this.calls.values()) c.rej(new Error('USB worker: ' + e.message)); this.calls.clear(); };
+      }
+      const same = (await navigator.usb.getDevices()).filter(d => d.vendorId === device.vendorId && d.productId === device.productId && (d.serialNumber || '') === (device.serialNumber || ''));
+      return await withTimeout(this.call('find', [{ vendorId: device.vendorId, productId: device.productId, serial: device.serialNumber || '', nth: Math.max(0, same.indexOf(device)) }]), 4000, 'USB worker');
+    } catch (e) { console.warn('USB-worker niet beschikbaar, terugval op de hoofdthread', e); return false; }
+  }
+  async open(device) {
+    this.dev = device; this.state = 'opening';
+    this.mode = await this.probe(device) ? 'worker' : 'main';
+    if (!this.remote) { if (!this.port) this.setPort(this.newPort()); return super.open(device); }
+    if (!this.wPort) { const p = this.newPort(); this.wPort = true; await this.call('port', [p], [p]); }
+    const { rate, center, want, gain, ppm, biasTee, direct, offsetTune, inflight } = this;
+    try { await this.call('open', [{ rate, center, want, gain, ppm, biasTee, direct, offsetTune, inflight }]); }
+    catch (e) { this.state = 'idle'; this.dev = null; throw e; }
+    if (this.want !== this.center) this.tune(this.want == null ? this.center : this.want);
+  }
+  async close(quiet) {
+    if (!this.remote) return super.close(quiet);
+    this.state = 'idle'; this.dev = null; this.pending = null;
+    await this.call('close');
+  }
+  async lost(reason) { return this.remote ? this.call('lost', [reason]) : super.lost(reason); }
+  isOpen() { return this.remote ? this.state === 'open' : super.isOpen(); }
+  tune(c) {
+    if (!this.remote) return super.tune(c);
+    this.want = c; this.pending = c;
+    return this.isOpen() ? this.call('tune', [c]) : Promise.resolve();
+  }
+  setInflight(n) { this.inflight = n; if (this.remote) this.call('inflight', [n]); else if (this.isOpen()) this.startLoop(); }
+  /* send a setting to the open device; a closed one gets it from the next open() */
+  async set(op, v) { if (this.remote && this.isOpen()) return this.call(op, [v]); return super[op](v); }
+  async setRate(r) { if (!rtlRateValid(r)) throw new Error('ongeldige samplerate ' + r); return this.set('setRate', r); }
+  setGain(g) { this.gain = g; return this.set('setGain', g); }
+  setPpm(p) { this.ppm = p | 0; return this.set('setPpm', p); }
+  setBiasTee(on) { this.biasTee = !!on; return this.set('setBiasTee', on); }
+  setDirect(on) { this.direct = !!on; return this.set('setDirect', on); }
+}
+
 /* ------------------------------------------------------------------ Dutch error explanations */
 function usbPlatform() {
   const ua = navigator.userAgent || '', p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
@@ -210,17 +298,16 @@ function usbPlatform() {
   if (/Mac/i.test(p)) return 'mac';
   return 'other';
 }
-const SERVE_CMD = 'python -m http.server 8765';
-const SERVE_URL = 'http://localhost:8765/v3/index.html';
-/* macOS: the double-click launcher in the v3 folder (start-mac.command) serves v3 itself on 127.0.0.1 */
+const SERVE_URL = 'http://localhost:8765/index.html';
+/* every system has a launcher in the v3 folder; it serves v3 itself on 127.0.0.1 */
 function serveHint() {
-  if (usbPlatform() === 'mac') return { cmd: 'Dubbelklik start-mac.command in de map v3\n(of in Terminal, in de map sdr-console: python3 -m http.server 8765 --bind 127.0.0.1)', url: SERVE_URL };
-  return { cmd: SERVE_CMD, url: SERVE_URL };
+  const cmd = { mac: 'Dubbelklik start-mac.command in de map v3', windows: 'Dubbelklik start-windows.bat in de map v3', linux: 'sh start-linux.sh   (in de map v3)' }[usbPlatform()];
+  return { cmd: cmd || 'python3 tools/sdr-server.py   (in de map v3)', url: SERVE_URL };
 }
 function unsupportedInfo(reason) {
   const sh = serveHint();
   switch (reason) {
-    case 'file': return { title: 'Geopend als bestand (file://)', text: 'Workers en WebUSB werken niet vanaf file://. Start een lokale webserver in de map die v3 bevat:', cmd: sh.cmd, url: sh.url };
+    case 'file': return { title: 'Geopend als bestand (file://)', text: 'Workers en WebUSB werken niet vanaf file://. Start de console zo:', cmd: sh.cmd, url: sh.url };
     case 'insecure': return { title: 'Geen beveiligde verbinding', text: 'WebUSB werkt alleen via https:// of via http://localhost. Start lokaal een server en open de localhost-link:', cmd: sh.cmd, url: sh.url };
     case 'nousb': return { title: 'Geen WebUSB in deze browser', text: 'Deze browser ondersteunt geen WebUSB; gebruik Chrome of Edge (Windows, macOS, Linux, ChromeOS of Android). Firefox, Safari en iOS kunnen geen USB-dongle aansturen. De simulatie blijft werken.' + (usbPlatform() === 'mac' ? ' Op een Mac: installeer Chrome of Edge; start-mac.command opent de console daar automatisch in.' : '') };
     case 'policy': return { title: 'USB geblokkeerd door de pagina-instellingen', text: 'Deze pagina draait in een frame zonder toestemming voor USB (Permissions Policy). Open de console in een eigen tabblad, of geef het iframe allow="usb".' };

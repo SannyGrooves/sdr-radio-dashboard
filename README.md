@@ -104,8 +104,8 @@ If macOS blocks the file the first time (downloaded from the internet):
 
 ```bash
 cd sdr-radio-dashboard-main          # the folder that contains v3
-python3 -m http.server 8765 --bind 127.0.0.1     # or: perl v3/tools/sdr-server.pl . 8765
-# then open http://localhost:8765/v3/index.html in Chrome or Edge
+python3 v3/tools/sdr-server.py --open     # or: perl v3/tools/sdr-server.pl v3 8765
+# then open http://localhost:8765/index.html in Chrome or Edge
 ```
 
 **Browsers on older macOS:** Google Chrome and Microsoft Edge no longer update on Catalina and Big Sur,
@@ -126,12 +126,12 @@ to connect**). Use a plain USB-C to USB-A adapter; an unpowered hub may not give
    winget install Python.Python.3.12
    ```
    (or from [python.org](https://www.python.org/downloads/) or the Microsoft Store).
-3. Open PowerShell **in the repo folder** (the folder that contains `v3`) and start the server:
-   ```powershell
-   python -m http.server 8765 --bind 127.0.0.1
-   ```
-   If `python` is not found, try `py -m http.server 8765 --bind 127.0.0.1`.
-4. Open **http://localhost:8765/v3/index.html** in **Chrome or Edge**. Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in PowerShell to stop.
+3. Open the `v3` folder and double-click **`start-windows.bat`**. It starts the local server and opens Chrome or Edge.
+   If SmartScreen warns about the downloaded file: **More info › Run anyway**.
+4. Close the window (or press <kbd>Ctrl</kbd>+<kbd>C</kbd>) to stop.
+
+By hand: `python v3\tools\sdr-server.py --open`. Do not use `python -m http.server`: on some Windows PCs it sends
+JavaScript with the wrong file type, and the USB driver and smooth audio then fail to load.
 
 **RTL-SDR on Windows – install the WinUSB driver once with Zadig.** Windows loads a TV driver for the
 dongle, and the browser cannot open it until you replace it:
@@ -153,11 +153,12 @@ Close other SDR programs (SDR#, SDR++, HDSDR, rtl_tcp) – only one program can 
 
 ## Linux (Ubuntu, Debian, Fedora, Arch, …)
 
-1. Clone or download the repo, then in the repo folder:
-   ```bash
-   python3 -m http.server 8765 --bind 127.0.0.1
-   ```
-2. Open **http://localhost:8765/v3/index.html** in **Chrome, Chromium or Edge**.
+Clone or download the repo, then in the repo folder:
+```bash
+sh v3/start-linux.sh
+```
+It starts the local server, opens **Chrome, Chromium or Edge** and tells you if the TV driver or missing USB
+permission keeps the browser from using the dongle.
 
 **RTL-SDR on Linux – free the dongle from the TV driver and allow USB access (once):**
 
@@ -227,7 +228,6 @@ can see the whole RTL path, menus and error messages. See §12 of the manual for
 ### Nederlands (kort)
 
 Webconsole in de stijl van de Icom IC-R8600: echte ontvangst met een RTL-SDR-dongle via WebUSB in
-Chrome/Edge, of een simulatie zonder dongle. Mac: dubbelklik `v3/start-mac.command`. Windows/Linux:
-`python -m http.server 8765 --bind 127.0.0.1` in deze map en open
-http://localhost:8765/v3/index.html. Driverstappen (Zadig, Linux, macOS, Android) en alle bediening
+Chrome/Edge, of een simulatie zonder dongle. Mac: dubbelklik `v3/start-mac.command`. Windows:
+dubbelklik `v3/start-windows.bat`. Linux: `sh v3/start-linux.sh`. Driverstappen (Zadig, Linux, macOS, Android) en alle bediening
 staan in [`v3/handleiding.html`](v3/handleiding.html).

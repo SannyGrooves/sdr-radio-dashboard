@@ -27,7 +27,7 @@ function initTft(host) {
   Object.assign(cv.style, { position: 'absolute', left: TFT_RECT.x + 'px', top: TFT_RECT.y + 'px', width: TFT_RECT.w + 'px', height: TFT_RECT.h + 'px', touchAction: 'none', cursor: 'pointer', zIndex: 3 });
   host.append(cv);
   T.cv = cv; T.cx = cv.getContext('2d');
-  T.wf = document.createElement('canvas'); T.wf.width = WFN; T.wf.height = WFMAX * TK; T.wx = T.wf.getContext('2d', { willReadFrequently: true });
+  T.wf = document.createElement('canvas'); T.wf.width = WFN; T.wf.height = WFMAX * TK; T.wx = T.wf.getContext('2d');
   T.tmp = document.createElement('canvas'); T.tmp.width = WFN; T.tmp.height = WFMAX * TK; T.tx = T.tmp.getContext('2d');
   T.row = T.wx.createImageData(WFN, 1);
   tftClearWf();
@@ -168,7 +168,7 @@ function menuItems(kind) {
     bias: opt('Bias-T (5 V op antenne)', OFFON, () => S.rtlBias ? 1 : 0, i => rtlSetBias(!!i)),
     direct: opt('Direct sampling HF (Q-tak, V3)', OFFON, () => S.rtlDirect ? 1 : 0, i => rtlSetDirect(!!i)),
     offs: opt('Offset-tuning (DC-piek ontwijken)', OFFON, () => S.rtlOffset ? 1 : 0, i => { S.rtlOffset = !!i; RTL.offsetTune = S.rtlOffset; pushParams(true); }),
-    infl: opt('USB-transfers tegelijk', ['2', '3', '4'], () => clamp(S.rtlInflight - 2, 0, 2), i => { S.rtlInflight = i + 2; RTL.inflight = S.rtlInflight; saveState(); if (RTL.isOpen()) RTL.startLoop(); }),
+    infl: opt('USB-transfers tegelijk', ['4', '8', '12'], () => clamp(Math.round(S.rtlInflight / 4) - 1, 0, 2), i => { S.rtlInflight = 4 * (i + 1); RTL.setInflight(S.rtlInflight); saveState(); }),
     srate: opt('Samplerate SIM', SIM_RATES.map(rateTxt), () => Math.max(0, SIM_RATES.indexOf(S.simRate)), i => simSetRate(SIM_RATES[i])),
     ts: { n: 'Afstemstap (TS)', get: () => (S.tsAuto ? 'AUTO · ' : '') + tsText(S.ts), step: d => { if (S.tsAuto) { S.tsAuto = false; return; } const i = clamp(TS_LIST.indexOf(S.ts) + d, 0, TS_LIST.length - 1); S.ts = TS_LIST[i]; saveState(); } },
     agc: opt('AGC', AGC_LIST.map(a => AGC_NAME[a]), () => AGC_LIST.indexOf(S.agc), i => { S.agc = AGC_LIST[i]; pushParams(); }),
@@ -321,7 +321,7 @@ function drawScope(g, L, spec) {
     for (let i = 1; i < 10; i++) {
       const x = i * W / 10, off = (i - 5) * div, f = tv.vs + i * div;
       const label = S.sc.center ? (off === 0 ? '0' : offLabel(Math.round(off * 100) / 100)) : (f / 1000).toFixed(div < 1 ? 4 : div < 10 ? 3 : 2);
-      g.save(); g.shadowColor = '#000'; g.shadowBlur = 3; tx(g, label, x, ay, 9, '#fff', 'center', 600); g.restore();
+      tx(g, label, x + 0.7, ay + 0.7, 9, '#000', 'center', 600); tx(g, label, x, ay, 9, '#fff', 'center', 600);      // no shadowBlur: very slow
     }
     if (S.labels && SRC.kind === 'sim' && tv.span <= 200) {
       g.font = '600 8px ' + TFONT; g.textAlign = 'left'; let n = 0;

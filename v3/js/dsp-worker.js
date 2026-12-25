@@ -19,6 +19,8 @@ const P = {
   scMid: 100e6, scSpan: 200e3, avg: 2, audio: false, dv: 'dstar', oor: false, rtlGain: 30, simDb: 0, dcBlock: true
 };
 let OUT_RATE = 48000, audioPort = null;
+let activeSrc = 'sim', visible = true, fillAvg = 0;
+const FILL = 0.22;              // seconds of audio to keep in the player
 const ST = { inSamples: 0, tIn: 0, rateMeas: 0, ovf: 0, ovfN: 0, blocks: 0, lastCenter: 0, lastRate: 0, src: 'sim', fill: 0.1, under: 0, corr: 1 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -140,7 +142,7 @@ class Channel {
     const nrMu = 0.004 + 0.03 * P.nrLevel, nrMix = 0.5 + 0.5 * P.nrLevel, fmLike = mode === 'fm' || mode === 'wfm' || mode === 'dv';
     let env = this.env, g = this.gain;
     for (let i = 0; i < n; i++) {
-      let y = x[i];
+      let y = x[i] + 1e-18;                                                   // idem in the filters during silence
       y = this.lp2.run(this.lp1.run(y));
       if (!ssbLike || mode === 'am') y = this.hp.run(y);
       if (ssbLike && !dvOn) {
@@ -157,6 +159,7 @@ class Channel {
       if (P.bc) { const p = this.lmsBC.run(y, 0.01); y -= p; }
       if (P.notch) y = this.notchF.run(y);
       this.sqG += (sqT - this.sqG) * 0.004; this.vg += (vT - this.vg) * 0.002;
+      if (this.sqG < 1e-7) this.sqG = 0; if (this.vg < 1e-7) this.vg = 0;      // no denormals (very slow) while squelched or muted
       y *= this.sqG * this.vg;
       x[i] = Math.tanh(y * 1.2) * 0.9;
     }
@@ -283,8 +286,10 @@ function onIQ(m) {
   const s = SCR;
   const na = CH.process(re, im, n, m.center, rate, src, s);
   if (audioPort && P.audio && na > 0) { const out = s.o1.slice(0, na); audioPort.postMessage({ audio: out, stereo: P.stereo }, [out.buffer]); }
-  SCOPE.process(re, im, n, m.center, rate, s);
-  wideFrame(re, im, n);
+  // audio first: when blocks are waiting, leave out the pictures until the backlog is gone
+  const late = m.t && performance.timeOrigin + now - m.t > 120;
+  if (!late && visible) SCOPE.process(re, im, n, m.center, rate, s);
+  if (!late) wideFrame(re, im, n);
   // outputs
   if (now - lastMeter > 66) {
     lastMeter = now;
@@ -312,15 +317,16 @@ function onIQ(m) {
 }
 
 /* ------------------------------------------------------------------ messages */
-function rateTrim(d) { ST.fill = d.fill; ST.under = d.under; ST.corr = clamp(1 + (d.fill - 0.12) * 0.05, 0.985, 1.015); }
+function rateTrim(d) { ST.fill = d.fill; ST.under = d.under; fillAvg += (d.fill - fillAvg) * 0.2; ST.corr = clamp(1 + (fillAvg - FILL) * 0.05, 0.985, 1.015); }
 function handle(m) {
   switch (m.type) {
-    case 'iq': try { onIQ(m); } catch (err) { console.error('dsp', err); self.postMessage({ type: 'error', msg: String(err && err.message || err) }); } break;
+    case 'iq': if ((m.src || 'sim') !== activeSrc) break; try { onIQ(m); } catch (err) { console.error('dsp', err); self.postMessage({ type: 'error', msg: String(err && err.message || err) }); } break;
     case 'params': Object.assign(P, m.p); CH.notchF.set('notch', P.notchHz, 10, OUT_RATE); break;
-    case 'simPort': m.port.onmessage = ev => handle(ev.data); break;           // IQ from the SIM worker
+    case 'iqPort': m.port.onmessage = ev => { handle(ev.data); m.port.postMessage({ ack: 1 }); }; break;   // IQ from sim-worker.js or usb-worker.js
+    case 'visible': visible = m.on; break;
     case 'audioPort': audioPort = m.port; OUT_RATE = m.rate; CH.key = ''; CH.res = new Resampler(); SCR = null;
       audioPort.onmessage = ev => { if (ev.data && ev.data.fill != null) rateTrim(ev.data); }; break;
-    case 'reset': SCOPE.key = ''; CH.key = ''; WIDE.acc.fill(0); WIDE.n = 0; dcR = dcI = 0; break;
+    case 'reset': if (m.src) activeSrc = m.src; SCOPE.key = ''; CH.key = ''; WIDE.acc.fill(0); WIDE.n = 0; dcR = dcI = 0; break;
   }
 }
 self.onmessage = e => handle(e.data);

@@ -54,7 +54,7 @@ const DEF = {
   sc: { span: 200, center: true, start: 99900 }, scView: 'both', expand: false, page: 0, ref: -20, refAuto: true, range: 70, avg: 2,
   wfSpeed: 'med', palette: 'icom', labels: true, keys: true, utc: false, beep: false,
   mems: [], srcPref: 'sim', simRate: 1024000,
-  preatt: 0, rtlRate: 2048000, rtlGain: null, rtlPpm: 0, rtlDirect: false, rtlOffset: true, rtlInflight: 3,
+  preatt: 0, rtlRate: 2048000, rtlGain: null, rtlPpm: 0, rtlDirect: false, rtlOffset: true, rtlInflight: 8,
   ui: 'auto', region: 'scherm', wide: true
 };
 const S = JSON.parse(JSON.stringify(DEF));
@@ -117,7 +117,7 @@ function setFilterScale(fac) {
  * ========================================================================= */
 const DSP = new Worker('js/dsp-worker.js');
 const SIM = new SimSource(DSP, { rate: S.simRate, center: S.f * 1000 });
-const RTL = new RtlSource();
+const RTL = new RtlUsb(() => { const ch = new MessageChannel(); DSP.postMessage({ type: 'iqPort', port: ch.port1 }, [ch.port1]); return ch.port2; });
 let SRC = SIM, rtlBusy = false;
 
 /* tuned frequency must sit inside the IQ window together with the scope view and the passband.
@@ -202,7 +202,8 @@ function audioStart() {
     if (!A.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { toast('Deze browser heeft geen Web Audio'); return Promise.resolve(false); }
-      A.ctx = new AC({ latencyHint: 'interactive' });
+      A.ctx = new AC({ latencyHint: 'playback' });       // larger sound-card buffer: fewer drop-outs
+      A.ctx.onstatechange = () => { if (S.power && A.ctx.state !== 'running' && A.ctx.state !== 'closed') A.ctx.resume().catch(() => {}); };   // after sleep / another audio device
       A.an = A.ctx.createAnalyser(); A.an.fftSize = 4096; A.an.smoothingTimeConstant = 0.5; A.an.minDecibels = -110; A.an.maxDecibels = -10;
       A.fbuf = new Float32Array(A.an.frequencyBinCount); A.tbuf = new Float32Array(A.an.fftSize);
       A.an.connect(A.ctx.destination);
@@ -226,11 +227,11 @@ async function buildAudioGraph() {
   }
   if (!done) {                                    // fallback: ring buffer on the main thread
     const cap = A.ctx.sampleRate * 2, buf = new Float32Array(cap); let r = 0, w = 0, n = 0, prim = true, under = 0, cnt = 0, st = 'B';
-    ch.port2.onmessage = ev => { const a = ev.data && ev.data.audio; if (!a) return; st = ev.data.stereo || 'B'; for (let i = 0; i < a.length; i++) { buf[w] = a[i]; w = (w + 1) % cap; } n += a.length; if (n > cap / 2) { const d = n - (A.ctx.sampleRate * 0.15 | 0); r = (r + d) % cap; n -= d; } };
+    ch.port2.onmessage = ev => { const a = ev.data && ev.data.audio; if (!a) return; st = ev.data.stereo || 'B'; for (let i = 0; i < a.length; i++) { buf[w] = a[i]; w = (w + 1) % cap; } n += a.length; if (n > cap / 2) { const d = n - (A.ctx.sampleRate * 0.22 | 0); r = (r + d) % cap; n -= d; } };
     const sp = A.ctx.createScriptProcessor(4096, 0, 2);
     sp.onaudioprocess = ev => {
       const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
-      if (prim && n > A.ctx.sampleRate * 0.12) prim = false;
+      if (prim && n > A.ctx.sampleRate * 0.2) prim = false;
       for (let i = 0; i < L.length; i++) { let v = 0; if (!prim && n > 0) { v = buf[r]; r = (r + 1) % cap; n--; } else if (!prim) { prim = true; under++; } L[i] = st === 'R' ? 0 : v; R[i] = st === 'L' ? 0 : v; }
       if (++cnt >= 2) { cnt = 0; ch.port2.postMessage({ fill: n / A.ctx.sampleRate, under }); }
     };
@@ -328,7 +329,6 @@ async function openRtl(dev, auto) {
   Object.assign(RTL, { rate: S.rtlRate, gain: S.rtlGain, ppm: S.rtlPpm, biasTee: S.rtlBias, direct: S.rtlDirect, offsetTune: S.rtlOffset, inflight: S.rtlInflight });
   const fHz = S.f * 1000;
   RTL.want = RTL.inRange(fHz) ? windowFor(RTL) : null;
-  RTL.onIQ = (buf, meta) => { if (SRC === RTL) DSP.postMessage({ type: 'iq', buf, fmt: 'u8', rate: meta.rate, center: meta.center, src: 'rtl' }, [buf]); };
   try { await RTL.open(dev); }
   catch (e) { handleRtlErr(e, e.stage || 'open'); return false; }
   rtlBusy = false;
@@ -346,7 +346,7 @@ function switchSource(src) {
   const old = SRC; SRC = src;
   if (old === SIM) SIM.stop();
   if (src === SIM) SIM.start();
-  DSP.postMessage({ type: 'reset' }); if (A.flush) A.flush();
+  DSP.postMessage({ type: 'reset', src: src.kind }); if (A.flush) A.flush();
   if (WS) WS.clear(); tftClearWf(); T.spec.fill(-140); T.lastVs = null;
   pushParams(); flushParams();
 }
@@ -362,15 +362,33 @@ RTL.on('lost', reason => {
   const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven' }[reason] || 'losgekoppeld';
   $('#lostMsg').textContent = 'RTL-SDR ' + why + ' — simulatie actief';
   $('#lostBar').hidden = false;
-  toast('RTL-SDR losgekoppeld — simulatie actief', 6000);
+  toast('RTL-SDR ' + why + ' — simulatie actief', 6000);
+  if (reason !== 'unplug') autoReconnect();
 });
+/* a USB hiccup (not a pulled plug): try once by itself; if it fails again within a minute the button remains */
+let lastAuto = -Infinity;
+function autoReconnect() {
+  if (performance.now() - lastAuto < 60000) return;
+  lastAuto = performance.now();
+  setTimeout(async () => {
+    try {
+      const d = (await withTimeout(navigator.usb.getDevices(), 3000, 'getDevices')).find(isRtlDevice);
+      if (d && SRC === SIM && S.srcPref === 'rtl' && !rtlBusy) { toast('Opnieuw verbinden met de RTL-SDR …'); await openRtl(d, true); }
+    } catch (e) { console.warn('auto reconnect', e); }
+  }, 1500);
+}
 RTL.on('error', e => { toast('RTL-SDR: ' + (e && e.message || e), 3500); });
-let bufWarned = false;
+let bufWarned = false, badSecs = 0, dropSeen = 0;
 RTL.on('stats', s => {
   M.rtlStats = s;
-  if (s.rate < s.nominal * 0.93) {
+  const bad = s.rate < s.nominal * 0.93 || s.dropped > dropSeen; dropSeen = s.dropped;
+  badSecs = bad ? badSecs + 1 : 0;
+  if (badSecs >= 5 && RTL.rate > RTL_RATE_SAFE) {      // this computer cannot keep up: go on at a rate it can handle
+    badSecs = 0; toast('De computer houdt ' + fmtRate(RTL.rate) + ' niet bij: verder op ' + fmtRate(RTL_RATE_SAFE), 6000); rtlSetRate(RTL_RATE_SAFE); return;
+  }
+  if (bad) {
     M.buf = true; M.bufT = performance.now();
-    if (!bufWarned) { bufWarned = true; toast('USB-buffer loopt achter (' + fmtRate(s.rate) + ' van ' + fmtRate(s.nominal) + '): kies een lagere samplerate in MENU', 6000); }
+    if (!bufWarned && badSecs >= 2) { bufWarned = true; toast('Ontvangst loopt achter (' + fmtRate(s.rate) + ' van ' + fmtRate(s.nominal) + '): kies een lagere samplerate in MENU', 6000); }
   }
   S.dirtyUI = true;
 });
@@ -553,8 +571,8 @@ function sleepCycle() {
   const o = [0, 30, 60, 90, 120], n = o[(o.indexOf(S.sleep) + 1) % o.length]; S.sleep = n;
   SCN.sleepAt = n ? Date.now() + n * 60000 : 0; toast(n ? 'Slaaptimer: ' + n + ' min' : 'Slaaptimer uit'); S.dirtyUI = true;
 }
+function tickSleep() { if (S.sleep && Date.now() > SCN.sleepAt) { S.sleep = 0; if (S.power) audioStop(); toast('Slaaptimer: POWER uit'); if (S.dirtyPar) flushParams(); } }
 function tickScan(ts) {
-  if (S.sleep && Date.now() > SCN.sleepAt) { S.sleep = 0; if (S.power) audioStop(); toast('Slaaptimer: POWER uit'); }
   const busy = busyNow();
   if (S.prioOn && S.prio) {
     if (SCN.prioPhase === 0 && ts > SCN.prioNext && !(S.scan && busy) && Math.abs(S.f - S.prio.f) > 0.01) {
@@ -587,26 +605,28 @@ function fitRig() {
   r.style.clipPath = p.comp && p.w < RIG_W ? `inset(${p.y}px ${RIG_W - p.x - p.w}px ${RIG_H - p.y - p.h}px ${p.x}px)` : '';
   if (WS) WS.resize();
 }
+function setText(el, t) { if (el.textContent !== t) el.textContent = t; }      // no layout work when nothing changed
 function syncChrome() {
   const rtl = SRC === RTL, pill = $('#srcPill');
-  pill.textContent = rtl ? 'RTL · ' + RTL.tunerName.split(' ')[0] + ' · ' + fmtRate(RTL.rate) : rtlBusy ? 'RTL verbinden …' : 'SIM · ' + fmtRate(SIM.rate);
+  setText(pill, rtl ? 'RTL · ' + RTL.tunerName.split(' ')[0] + ' · ' + fmtRate(RTL.rate) : rtlBusy ? 'RTL verbinden …' : 'SIM · ' + fmtRate(SIM.rate));
   pill.className = 'pill ' + (rtl ? 'rtl' : 'sim');
-  const ap = $('#audioPill'); ap.classList.toggle('on', S.power); ap.textContent = S.power ? 'geluid aan' : 'geluid uit';
+  const ap = $('#audioPill'); ap.classList.toggle('on', S.power); setText(ap, S.power ? 'geluid aan' : 'geluid uit');
   $('#brandDot').classList.toggle('on', S.power);
   const fHz = S.f * 1000;
   $$('#bandChips button').forEach(b => { const B = BANDS[+b.dataset.i]; b.classList.toggle('na', !SRC.inRange(B.f * 1000)); b.classList.toggle('on', S.f >= B.a && S.f <= B.b); });
   const st = M.rtlStats, inf = $('#wideInfo');
   const parts = [rtl ? 'RTL-SDR ' + (RTL.info().name || '') + ' · tuner ' + RTL.tunerName : 'Simulatie', fmtRate(SRC.rate) + (M.rateMeas ? ' (gemeten ' + fmtRate(M.rateMeas) + ')' : ''),
     'midden ' + (SRC.center / 1e6).toFixed(3).replace('.', ',') + ' MHz'];
-  if (rtl) parts.push('gain ' + (S.rtlGain == null ? 'AUTO' : S.rtlGain.toFixed(1) + ' dB'), 'PPM ' + S.rtlPpm, 'overstuurd ' + (M.ovf * 100).toFixed(2).replace('.', ',') + ' %' + (st ? ' · stalls ' + st.stalls : ''));
-  inf.textContent = parts.join(' · ');
-  if (!SRC.inRange(fHz)) inf.textContent += ' · ' + (S.f / 1000).toFixed(3) + ' MHz buiten bereik';
+  if (rtl) parts.push('gain ' + (S.rtlGain == null ? 'AUTO' : S.rtlGain.toFixed(1) + ' dB'), 'PPM ' + S.rtlPpm, 'overstuurd ' + (M.ovf * 100).toFixed(2).replace('.', ',') + ' %' + (st ? ' · stalls ' + st.stalls + ' · overgeslagen ' + st.dropped : ''));
+  if (!SRC.inRange(fHz)) parts.push((S.f / 1000).toFixed(3) + ' MHz buiten bereik');
+  setText(inf, parts.join(' · '));
 }
 
 /* ===========================================================================
  * MAIN LOOP
  * ========================================================================= */
-let tSlow = 0, lastWideDraw = 0;
+let tSlow = 0, lastWideDraw = 0, lastFrame = 0;
+const FRAME_MS = 28, WIDE_MS = 60;      // ~30 and ~15 pictures/s; the spectra arrive at 25/s and 12/s
 const LABELS = { c: 0, r: 0, list: [] };
 function wideLabels() {
   if (SRC !== SIM || !S.labels) return [];
@@ -618,22 +638,24 @@ function wideLabels() {
 }
 function frame(ts) {
   requestAnimationFrame(frame);
+  if (ts - lastFrame < FRAME_MS) return;                 // also on 120 Hz screens
+  const n60 = Math.min(6, (ts - lastFrame) / 16.7); lastFrame = ts;
   if (S.dirtyPar) flushParams();
   if (S.dirtyUI) { S.dirtyUI = false; syncRig(); }
-  const k = (S.scan || SCN.prioPhase) ? 1 : 0.3;
+  const k = (S.scan || SCN.prioPhase) ? 1 : 1 - Math.pow(0.7, n60);
   M.dbm += (M.raw - M.dbm) * k;
-  if (M.dbm > M.peak) { M.peak = M.dbm; M.peakT = ts; } else if (ts - M.peakT > 900) M.peak = Math.max(M.dbm, M.peak - 0.4);
+  if (M.dbm > M.peak) { M.peak = M.dbm; M.peakT = ts; } else if (ts - M.peakT > 900) M.peak = Math.max(M.dbm, M.peak - 0.4 * n60);
   if (M.buf && performance.now() - M.bufT > 2500) M.buf = false;
   if (S.palette !== lutKey) { lutKey = S.palette; LUT = buildLut(S.palette); }
   if (S.clearWf) { S.clearWf = false; tftClearWf(); if (WS) WS.clear(); }
   const tv = tvView(); tftSyncView(tv.vs, tv.span);
   if (specNew && !S.hold && ts - lastRow > ROW_MS[S.wfSpeed]) { specNew = false; lastRow = ts; tftPushRow(T.spec, LUT, scopeRef() - S.range, S.range - 8); }
-  if (WS && S.wide && ts - lastWideDraw > 33) {
+  if (WS && S.wide && ts - lastWideDraw > WIDE_MS) {
     lastWideDraw = ts; const pb = rfPassband();
     WS.draw({ ref: wideRef(), range: S.range, scLo: tv.vs * 1000, scHi: (tv.vs + tv.span) * 1000, pb: [pb[0] * 1000, pb[1] * 1000], f: S.f * 1000, dc: SRC === RTL ? SRC.center : null, labels: wideLabels() });
   }
   drawTft(T.spec);
-  tickScan(ts);
+  tickSleep(); tickScan(ts);
   if (ts - tSlow > 200) { tSlow = ts; tickRig(); syncChrome(); if (typeof tickMobile === 'function') tickMobile(); }
 }
 
@@ -688,6 +710,7 @@ function init() {
   if (!S.vfoA) S.vfoA = snapshot(); if (!S.vfoB) S.vfoB = snapshot();
   if (!SIM_RATES.includes(S.simRate)) S.simRate = DEF.simRate;
   if (!rtlRateValid(S.rtlRate)) S.rtlRate = DEF.rtlRate;
+  if (!(S.rtlInflight >= 4)) S.rtlInflight = DEF.rtlInflight;      // up to v3.0 this was 2-4: too few
   if (isCW()) cwUpdate();
   if (/[?&]cal=1/.test(location.search)) document.body.classList.add('cal');
   buildRig();
@@ -714,6 +737,8 @@ function init() {
   $('#wideToggle').addEventListener('click', () => { S.wide = !S.wide; $('#widePanel').classList.toggle('off', !S.wide); saveState(); });
   $('#widePanel').classList.toggle('off', !S.wide);
   window.addEventListener('beforeunload', () => { saveNow(); if (SRC === RTL) RTL.close(true); });
+  document.addEventListener('visibilitychange', () => DSP.postMessage({ type: 'visible', on: !document.hidden }));
+  setInterval(() => { if (document.hidden) tickSleep(); }, 1000);      // no animation frames in a background tab
   // start: SIM streams at once (no USB prompt on load); the connect card offers the choice
   SIM.start();
   flushParams(); syncRig();

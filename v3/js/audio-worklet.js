@@ -6,7 +6,7 @@ class SdrPlayer extends AudioWorkletProcessor {
   constructor() {
     super();
     this.cap = sampleRate * 2; this.buf = new Float32Array(this.cap); this.r = 0; this.w = 0; this.n = 0;
-    this.prime = Math.round(sampleRate * 0.08); this.priming = true; this.under = 0; this.cnt = 0; this.stereo = 'B'; this.dsp = null;
+    this.prime = Math.round(sampleRate * 0.2); this.priming = true; this.under = 0; this.cnt = 0; this.stereo = 'B'; this.dsp = null;
     this.port.onmessage = e => {
       const d = e.data;
       if (d.port) { this.dsp = d.port; this.dsp.onmessage = ev => this.push(ev.data); }
@@ -18,7 +18,7 @@ class SdrPlayer extends AudioWorkletProcessor {
     const a = d.audio, cap = this.cap; this.stereo = d.stereo || 'B';
     for (let i = 0; i < a.length; i++) { this.buf[this.w] = a[i]; this.w = (this.w + 1) % cap; }
     this.n += a.length;
-    if (this.n > cap * 0.5) { const drop = this.n - Math.round(sampleRate * 0.15); this.r = (this.r + drop) % cap; this.n -= drop; }   // too much latency: skip ahead
+    if (this.n > cap * 0.3) { const drop = this.n - Math.round(sampleRate * 0.22); this.r = (this.r + drop) % cap; this.n -= drop; }   // too much latency: skip ahead
   }
   process(inputs, outputs) {
     const out = outputs[0], L = out[0], R = out[1] || out[0], len = L.length;

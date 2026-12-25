@@ -1,0 +1,33 @@
+# Runs the console in Chrome with a simulated dongle on every supported system.
+name: smoke
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, start: 'sh v3/start-linux.sh --no-open' }
+          - { name: Windows, os: windows-latest, start: 'cd v3 && cmd //c start-windows.bat --no-open' }
+          - { name: macOS (Perl server), os: macos-latest, start: 'bash v3/start-mac.command --no-browser' }
+          - { name: macOS (Python server), os: macos-latest, start: 'SDR_SERVER=python bash v3/start-mac.command --no-browser' }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm install --no-save playwright-core@1
+      - name: Start the server with the launcher, then test
+        run: |
+          (eval "${{ matrix.start }}" </dev/null >server.log 2>&1 &)
+          for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8765/index.html && break; sleep 0.5; done
+          cat server.log
+          node v3/test/smoke.mjs http://localhost:8765/index.html

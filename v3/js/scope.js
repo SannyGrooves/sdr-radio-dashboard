@@ -42,23 +42,24 @@ class WideScope {
     this.cb = cb; this.m = mount;
     this.cv = document.createElement('canvas'); this.cv.className = 'widecv'; mount.append(this.cv);
     this.g = this.cv.getContext('2d');
-    this.wf = document.createElement('canvas'); this.wf.width = 1024; this.wf.height = 160; this.wx = this.wf.getContext('2d', { willReadFrequently: true });
+    this.wf = document.createElement('canvas'); this.wf.width = 1024; this.wf.height = 160; this.wx = this.wf.getContext('2d');
+    this.tmp = document.createElement('canvas'); this.tmp.width = 1024; this.tmp.height = 160; this.tx = this.tmp.getContext('2d');
     this.row = this.wx.createImageData(1024, 1); this.db = new Float32Array(1024).fill(-140); this.center = 0; this.rate = 0; this.hover = null;
     this.wx.fillStyle = '#000046'; this.wx.fillRect(0, 0, 1024, 160);
     this.bind(); this.resize();
   }
   resize() {
-    const w = Math.max(240, this.m.clientWidth), k = Math.min(2, window.devicePixelRatio || 1), h = this.m.clientWidth < 600 ? 190 : 240;
+    const w = Math.max(240, this.m.clientWidth), k = Math.min(2, window.devicePixelRatio || 1, Math.max(1, 2048 / w)), h = this.m.clientWidth < 600 ? 190 : 240;
     this.W = w; this.H = h; this.cv.width = Math.round(w * k); this.cv.height = Math.round(h * k); this.cv.style.height = h + 'px'; this.k = k;
   }
   /* new 2048-bin wide spectrum (dBm) of [center - rate/2, center + rate/2] */
   push(db, center, rate, lut, floor, range) {
     if (center !== this.center || rate !== this.rate) {           // window moved: shift the history
       if (this.rate) {
-        const tmp = document.createElement('canvas'); tmp.width = 1024; tmp.height = 160; tmp.getContext('2d').drawImage(this.wf, 0, 0);
+        this.tx.drawImage(this.wf, 0, 0);          // one reused canvas, not a new one per tuning step
         this.wx.fillStyle = '#000046'; this.wx.fillRect(0, 0, 1024, 160);
         const sx = (this.center - this.rate / 2 - (center - rate / 2)) / rate * 1024, sw = this.rate / rate * 1024;
-        this.wx.drawImage(tmp, 0, 0, 1024, 160, sx, 0, sw, 160);
+        this.wx.drawImage(this.tmp, 0, 0, 1024, 160, sx, 0, sw, 160);
       }
       this.center = center; this.rate = rate;
     }
