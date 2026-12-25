@@ -407,16 +407,16 @@ function drawTft(spec) {
 /* ---------------------------------------------------------------- touch input */
 function tftSnap(fk) { const ts = Math.max(S.ts, 0.001); return Math.round(Math.round(fk / ts) * ts * 1000) / 1000; }
 function tftBind() {
-  const cv = T.cv, pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * TFT_RECT.w / r.width - OX, y: (e.clientY - r.top) * TFT_RECT.h / r.height - OY }; };
+  const cv = T.cv, pos = (e, r = cv.getBoundingClientRect()) => ({ x: (e.clientX - r.left) * TFT_RECT.w / r.width - OX, y: (e.clientY - r.top) * TFT_RECT.h / r.height - OY });
   const hitAt = p => { for (let i = T.hits.length - 1; i >= 0; i--) { const h = T.hits[i]; if (p.x >= h.x && p.x < h.x + h.w && p.y >= h.y && p.y < h.y + h.h) return h; } return null; };
   const inScope = p => !MENU.open && T.scopeRect && p.y >= T.scopeRect.y && p.y < T.scopeRect.y + T.scopeRect.h && !hitAt(p);
   cv.addEventListener('pointerdown', e => {
-    try { cv.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ } const p = pos(e);
-    T.down = { p, moved: false, f0: S.f, st0: S.sc.start, scope: inScope(p), h: hitAt(p) };
+    try { cv.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ } const rect = cv.getBoundingClientRect(), p = pos(e, rect);
+    T.down = { p, rect, moved: false, f0: S.f, st0: S.sc.start, scope: inScope(p), h: hitAt(p) };
     if (p.y >= 231) T.press = Math.min(4, Math.floor(p.x / (TW / 5)));
   });
   cv.addEventListener('pointermove', e => {
-    const d = T.down; if (!d || !d.scope || S.plock) return; const p = pos(e), dx = p.x - d.p.x;
+    const d = T.down; if (!d || !d.scope || S.plock) return; const p = pos(e, d.rect), dx = p.x - d.p.x;
     if (!d.moved && Math.abs(dx) < 5) return; d.moved = true;
     const sc = S.sc;
     if (sc.center) { if (!S.lock) setFreq(tftSnap(d.f0 - dx / TW * sc.span), { fromScope: true }); }
@@ -424,7 +424,7 @@ function tftBind() {
   });
   const end = e => {
     const d = T.down; T.down = null; T.press = -1; if (!d || e.type === 'pointercancel') return;
-    const p = pos(e);
+    const p = pos(e, d.rect);      // where the screen was on press: a bar appearing above it moves the page
     if (S.plock) { toast('Paneel vergrendeld (P.LOCK)'); return; }
     keyBeep();
     if (d.scope) { if (!d.moved) { const tv = tvView(); setFreq(tftSnap(tv.vs + p.x / TW * tv.span), { fromScope: true }); } return; }

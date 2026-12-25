@@ -77,6 +77,9 @@ await run('rtl', async p => {
   const mode = () => p.evaluate(() => modeText()), all = ['USB', 'LSB', 'CW', 'CW-R', 'AM', 'FM', 'WFM', 'D-STAR', 'P25', 'NXDN', 'dPMR', 'DCR'], got = [];
   await p.evaluate(() => setMode('wfm')); for (let i = 0; i < all.length; i++) { await click('mode'); got.push(await mode()); }
   check('a normal click on the mode box selects every mode', all.every(m => got.includes(m)), got);
+  await p.evaluate(() => { setMode('usb'); T.cv.addEventListener('pointerdown', () => { document.querySelector('header').style.marginBottom = '43px'; }, { once: true }); });
+  await click('mode'); const moved = await mode(); await p.evaluate(() => { document.querySelector('header').style.marginBottom = ''; });
+  check('a click still counts when a bar moves the page meanwhile', moved === 'LSB', moved);
   await p.evaluate(() => setMode('usb')); await click('soft0'); await click('soft1'); const soft = await mode(), fil = await p.evaluate(() => S.fil);
   await click('fil'); const fil2 = await p.evaluate(() => S.fil);
   await click('soft0'); await click('soft0'); await click('soft0'); await p.click('#k_menu'); await p.waitForTimeout(100); await click('mrow:3'); const sel = await p.evaluate(() => MENU.sel);
