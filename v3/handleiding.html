@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<title>Handleiding · IC-R8600 SDR-console v3</title>
+<style>
+  :root{--bg:#0f1117;--card:#161922;--line:#2a2f3c;--txt:#e6e9f0;--dim:#9aa3b5;--acc:#4da3ff;--warn:#ffb020}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+  main{max-width:1100px;margin:0 auto;padding:20px 18px 60px}
+  h1{font:600 28px "Bahnschrift","Segoe UI",sans-serif;margin:8px 0 4px}
+  h2{font:600 21px "Bahnschrift","Segoe UI",sans-serif;margin:36px 0 10px;padding-top:10px;border-top:1px solid var(--line)}
+  h3{font-size:16px;margin:20px 0 6px}
+  a{color:var(--acc)}
+  code,kbd,pre{font-family:Consolas,"Cascadia Mono",monospace;background:#1f2330;border-radius:4px}
+  code,kbd{padding:1px 5px}
+  pre{padding:10px 12px;overflow-x:auto;border:1px solid var(--line)}
+  table{border-collapse:collapse;width:100%;margin:8px 0 14px;font-size:14px}
+  th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+  th{color:var(--dim);font-weight:600;background:#121520}
+  .tw{overflow-x:auto}
+  .lead{color:#cfd5e6;font-size:16px}
+  .note{background:#1b2232;border-left:3px solid var(--acc);padding:8px 12px;border-radius:4px;margin:10px 0}
+  .warn{background:#2a2112;border-left:3px solid var(--warn);padding:8px 12px;border-radius:4px;margin:10px 0}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin:16px 0}
+  nav.toc ol{margin:4px 0;padding-left:20px;columns:2;column-gap:30px}
+  figure{margin:12px 0}
+  figcaption{color:var(--dim);font-size:13px;margin-top:4px}
+  img{max-width:100%;height:auto;border-radius:8px;display:block}
+  .ann{position:relative;display:inline-block;width:100%}
+  .ann img{width:100%}
+  .ann b{position:absolute;transform:translate(-30%,-30%);min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#ffd02a;color:#000;font:700 12px/22px "Segoe UI",sans-serif;text-align:center;box-shadow:0 0 0 2px #000,0 2px 6px rgba(0,0,0,.6)}
+  .ann.t b{background:#3ad7ff}
+  .num{display:inline-block;min-width:22px;height:22px;border-radius:11px;background:#ffd02a;color:#000;font:700 12px/22px "Segoe UI",sans-serif;text-align:center}
+  .num.t{background:#3ad7ff}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .small{font-size:13px;color:var(--dim)}
+  @media (max-width:700px){nav.toc ol{columns:1}.grid2{grid-template-columns:1fr}h1{font-size:23px}table{font-size:13px}}
+  @media print{body{background:#fff;color:#000}th{background:#eee;color:#000}a{color:#000}.note,.warn{background:#f3f3f3}}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">&larr; terug naar de console</a></p>
+<h1>Handleiding IC-R8600 SDR-console (v3)</h1>
+<p class="lead">Een bedieningspaneel in de stijl van de Icom IC-R8600 dat in je browser draait. Met een <b>RTL-SDR-dongle</b> ontvang je echte signalen via WebUSB; zonder dongle werkt alles als <b>simulator</b> met synthetische zenders van 10 kHz tot 3 GHz. Er verlaat geen data je computer.</p>
+
+<nav class="toc"><b>Inhoud</b>
+<ol>
+  <li><a href="#start">Starten</a></li>
+  <li><a href="#paneel">Het paneel</a></li>
+  <li><a href="#scherm">Het scherm (TFT)</a></li>
+  <li><a href="#menu">MENU, QUICK en FUNCTION</a></li>
+  <li><a href="#freq">Frequentie invoeren</a></li>
+  <li><a href="#toetsen">Sneltoetsen</a></li>
+  <li><a href="#banden">Banden</a></li>
+  <li><a href="#mobiel">Telefoon en tablet</a></li>
+  <li><a href="#rtl">RTL-SDR: hardware en drivers</a></li>
+  <li><a href="#problemen">Problemen oplossen</a></li>
+  <li><a href="#sim">De simulatie</a></li>
+  <li><a href="#techniek">Techniek, kalibratie en licenties</a></li>
+</ol></nav>
+
+<h2 id="start">1. Starten</h2>
+<p>De console bestaat uit statische bestanden zonder build-stap. Browsers staan Workers, AudioWorklet en WebUSB niet toe vanaf <code>file://</code>, dus start een kleine lokale webserver in de map <b>boven</b> <code>v3</code>:</p>
+<pre>python -m http.server 8765</pre>
+<p>Open daarna <a href="http://localhost:8765/v3/index.html">http://localhost:8765/v3/index.html</a> in <b>Chrome</b> of <b>Edge</b>. <code>localhost</code> telt als beveiligde verbinding; via een IP-adres van je netwerk werkt WebUSB alleen met https.</p>
+<h3 id="mac">Op een Mac (macOS Sequoia 15)</h3>
+<ol>
+  <li>Pak <code>ICOMv3.zip</code> uit (dubbelklik in de Finder). Je krijgt de map <code>v3</code>.</li>
+  <li>Dubbelklik in die map op <b>start-mac.command</b>. Komt de zip van internet, dan blokkeert macOS (Gatekeeper) het script de eerste keer ("kan niet worden geopend"). Sinds Sequoia werkt Control-klik &rsaquo; Open daarvoor niet meer. Kies <b>Gereed</b>, open <b>Systeeminstellingen &rsaquo; Privacy en beveiliging</b>, scrol naar beneden en klik bij start-mac.command op <b>Open toch</b>; bevestig met je wachtwoord of Touch ID. Daarna start het voortaan met een dubbelklik.<br>Alternatief zonder instellingen: open <b>Terminal</b>, typ <code>bash </code> (met spatie), sleep start-mac.command in het venster en druk Enter.</li>
+  <li>Er opent een Terminal-venster. Het script start een webserver die <b>alleen op deze Mac</b> bereikbaar is (127.0.0.1), kiest een vrije poort vanaf 8765 en opent de console in <b>Chrome</b> of <b>Edge</b> (ook Brave of Chromium). Safari en Firefox hebben geen WebUSB; daar werkt alleen de simulatie.</li>
+  <li>Sluit het Terminal-venster (of druk <kbd>Ctrl</kbd>+<kbd>C</kbd>) om de server te stoppen.</li>
+</ol>
+<p>Het script gebruikt <code>python3</code> uit de <b>Command Line Tools</b> (of Homebrew). Zijn die er niet, dan valt het terug op de meegeleverde Ruby; lukt ook dat niet, dan vraagt macOS om de Command Line Tools te installeren (<code>xcode-select --install</code>). Met de hand kan het ook, in Terminal in de map <b>boven</b> <code>v3</code>:</p>
+<pre>python3 -m http.server 8765 --bind 127.0.0.1</pre>
+<p>en open dan <a href="http://localhost:8765/v3/index.html">http://localhost:8765/v3/index.html</a> in Chrome of Edge.</p>
+<div class="grid2">
+  <figure><img src="img/doc/verbinden.webp" alt="Verbindingskaart met de knoppen Verbind RTL-SDR en Simulatie gebruiken" loading="lazy"><figcaption>Bij het openen verschijnt de verbindingskaart. De simulatie draait al op de achtergrond; er komt geen USB-vraag tot je zelf op <b>Verbind RTL-SDR</b> klikt.</figcaption></figure>
+  <div>
+    <ul>
+      <li><b>Verbind RTL-SDR</b>: de browser toont een lijst met gevonden dongles (alleen RTL2832U, USB-ID 0bda:2832 en 0bda:2838). Kies je dongle; het geluid start in dezelfde klik.</li>
+      <li><b>Simulatie gebruiken</b>: direct geluid, zonder hardware.</li>
+      <li>Wisselen kan altijd via de knop <b>Signaalbron</b> rechtsboven, de gekleurde bron-pil (<b>SIM</b> geel, <b>RTL</b> groen) of <b>MENU &rsaquo; BRON &rsaquo; Signaalbron</b>.</li>
+      <li>Bij een volgend bezoek wordt een eerder toegestane dongle <b>zonder vraag</b> opnieuw verbonden (als hij is aangesloten). Steek je hem later in, dan verbindt de console vanzelf.</li>
+      <li><b>POWER</b> zet het geluid aan of uit. Heb je de RTL-SDR als bron gekozen maar is er nog geen dongle bekend, dan opent POWER het keuzevenster.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="paneel">2. Het paneel</h2>
+<p>De achtergrond is een foto van de IC-R8600; alle knoppen erop werken. Knoppen lichten blauw op als hun functie actief is. Draaiknoppen bedien je door eromheen te slepen of met het muiswiel; een korte klik is "indrukken".</p>
+<figure class="ann">
+  <img src="img/doc/paneel.webp" alt="Het paneel met genummerde bedieningselementen" width="1046" height="426">
+  <b style="left:3.9%;top:15.3%">1</b><b style="left:3.9%;top:31.5%">2</b><b style="left:3.9%;top:41.8%">3</b><b style="left:3.9%;top:52.3%">4</b><b style="left:4.8%;top:68.1%">5</b>
+  <b style="left:11.7%;top:41.5%">6</b><b style="left:17.8%;top:41.5%">7</b><b style="left:13.4%;top:13.1%">8</b><b style="left:13.4%;top:57.7%">9</b><b style="left:27.1%;top:9.4%">10</b>
+  <b style="left:74.9%;top:11.5%">11</b><b style="left:84.1%;top:12.2%">12</b><b style="left:90.4%;top:12.2%">13</b><b style="left:84.1%;top:22.8%">14</b><b style="left:90.4%;top:22.8%">15</b>
+  <b style="left:74.6%;top:37.6%">16</b><b style="left:81.9%;top:37.8%">17</b><b style="left:88.4%;top:37.3%">18</b><b style="left:78%;top:52.8%">19</b>
+  <b style="left:27.5%;top:87.1%">20</b><b style="left:35.9%;top:87.1%">21</b><b style="left:44.4%;top:87.1%">22</b><b style="left:52.9%;top:87.1%">23</b><b style="left:61.3%;top:87.1%">24</b><b style="left:70.5%;top:86.6%">25</b>
+</figure>
+<div class="tw"><table>
+  <tr><th>#</th><th>Bediening</th><th>Draaien / klikken</th><th>Indrukken / lang</th></tr>
+  <tr><td><span class="num">1</span></td><td>POWER</td><td>geluid aan/uit (start de AudioContext; zonder bekende dongle bij bron RTL: keuzevenster)</td><td>LED links in de knop brandt als het geluid aan staat</td></tr>
+  <tr><td><span class="num">2</span></td><td>LOCAL</td><td>alleen informatie: de console wordt altijd lokaal bediend</td><td></td></tr>
+  <tr><td><span class="num">3</span></td><td>P.LOCK</td><td>paneelvergrendeling: alle knoppen, toetsen en het scherm geblokkeerd behalve POWER en P.LOCK</td><td></td></tr>
+  <tr><td><span class="num">4</span></td><td>TIMER</td><td>slaaptimer 30 &rarr; 60 &rarr; 90 &rarr; 120 min &rarr; uit; daarna gaat POWER uit</td><td></td></tr>
+  <tr><td><span class="num">5</span></td><td>PHONES</td><td>informatie: het geluid gaat naar het standaard-audioapparaat van de browser</td><td></td></tr>
+  <tr><td><span class="num">6</span></td><td>SCAN</td><td>1&times; bandscan van de huidige band met de TS-stap, 2&times; geheugenscan, 3&times; stop. Stopt 3,5 s op een signaal.</td><td></td></tr>
+  <tr><td><span class="num">7</span></td><td>PRIO</td><td>prioriteitswacht: de huidige frequentie wordt elke 5 s gecontroleerd; bij een signaal blijft de ontvanger daar</td><td></td></tr>
+  <tr><td><span class="num">8</span></td><td>DIAL A</td><td>AF-volume (&minus;40 &hellip; +6 dB)</td><td>dempen aan/uit</td></tr>
+  <tr><td><span class="num">9</span></td><td>DIAL B</td><td>squelch (0 = open, 1&ndash;30 dB boven de ruis) <i>of</i> RF-gain. In RTL-modus = tunerversterking in de R820T-stappen 0&ndash;49,6 dB; AUTO zit bovenaan (van AUTO naar beneden = 49,6 dB)</td><td>wisselt squelch &harr; RF-gain</td></tr>
+  <tr><td><span class="num">10</span></td><td>Scherm</td><td>aanraakscherm, zie <a href="#scherm">hoofdstuk 3</a></td><td></td></tr>
+  <tr><td><span class="num">11</span></td><td>DIAL C</td><td>filterbreedte, IF-shift (SSB/CW), notch-frequentie of NR-niveau</td><td>volgende functie (filter &rarr; shift &rarr; notch &rarr; NR)</td></tr>
+  <tr><td><span class="num">12</span> / <span class="num">14</span></td><td>&#9650;GRP / &#9660;GRP</td><td>volgende / vorige geheugengroep (20 kanalen per groep)</td><td></td></tr>
+  <tr><td><span class="num">13</span></td><td>V/M</td><td>wissel tussen VFO en geheugen</td><td></td></tr>
+  <tr><td><span class="num">15</span></td><td>MW</td><td>huidige frequentie, modus en filter in het volgende geheugen schrijven</td><td></td></tr>
+  <tr><td><span class="num">16</span></td><td>RECEIVE-LED</td><td>brandt als er een signaal ontvangen wordt (en de squelch open is)</td><td></td></tr>
+  <tr><td><span class="num">17</span></td><td>LOCK</td><td>hoofdafstemknop vergrendelen</td><td></td></tr>
+  <tr><td><span class="num">18</span></td><td>M-CH DIAL</td><td>de hoofdknop kiest geheugenkanalen in plaats van de frequentie</td><td></td></tr>
+  <tr><td><span class="num">19</span></td><td>Hoofdknop</td><td>afstemmen met de TS-stap (shift + wiel = 10 stappen). Met een menu open: waarde wijzigen. Met M-CH DIAL: geheugenkanaal.</td><td></td></tr>
+  <tr><td><span class="num">20</span></td><td>MENU</td><td>instellingenmenu (ook alle RTL-SDR-instellingen)</td><td></td></tr>
+  <tr><td><span class="num">21</span></td><td>FUNCTION</td><td>functiescherm met tegels: AGC, NB, NR, notch, ANF, SQL, TS, RF-gain, de-emfase, audio-uitgang</td><td></td></tr>
+  <tr><td><span class="num">22</span></td><td>M.SCOPE</td><td>spectrum + waterval &rarr; spectrum &rarr; waterval &rarr; audio-scope</td><td></td></tr>
+  <tr><td><span class="num">23</span></td><td>QUICK</td><td>snelmenu met de meestgebruikte instellingen</td><td></td></tr>
+  <tr><td><span class="num">24</span></td><td>EXIT</td><td>menu, functiescherm of vergroot scherm sluiten</td><td></td></tr>
+  <tr><td><span class="num">25</span></td><td>SPEECH/LOCK</td><td>spreekt frequentie, modus en signaalsterkte uit (Nederlandse stem)</td><td>lang indrukken = LOCK</td></tr>
+</table></div>
+
+<h2 id="scherm">3. Het scherm (TFT)</h2>
+<p>Het kleurenscherm is een live tekening die de gefotografeerde display volledig bedekt. Je kunt erop tikken en klikken.</p>
+<figure class="ann t">
+  <img src="img/doc/tft.webp" alt="Het scherm met genummerde onderdelen" width="920" height="528">
+  <b style="left:1.5%;top:2%">1</b><b style="left:21%;top:4%">2</b><b style="left:32.5%;top:2%">3</b><b style="left:45.5%;top:4%">4</b><b style="left:92%;top:2.5%">5</b>
+  <b style="left:1.5%;top:13%">6</b><b style="left:30%;top:13%">7</b><b style="left:88%;top:13%">8</b><b style="left:1.5%;top:28.5%">9</b><b style="left:40%;top:28.5%">10</b>
+  <b style="left:61.5%;top:28.5%">11</b><b style="left:74.5%;top:28.5%">12</b><b style="left:3%;top:40%">13</b><b style="left:3%;top:62%">14</b><b style="left:13%;top:82%">15</b><b style="left:1.5%;top:88.5%">16</b>
+</figure>
+<div class="tw"><table>
+  <tr><th>#</th><th>Onderdeel</th><th>Betekenis</th><th>Aanraken</th></tr>
+  <tr><td><span class="num t">1</span></td><td>Modusvak</td><td>USB, LSB, CW, CW-R, AM, FM, WFM, DV (D-STAR/P25/NXDN/dPMR/DCR)</td><td>volgende modus</td></tr>
+  <tr><td><span class="num t">2</span></td><td>Bron</td><td><b>SIM</b> (geel) of <b>RTL</b> (groen)</td><td>toont de bron</td></tr>
+  <tr><td><span class="num t">3</span></td><td>FIL</td><td>filter 1 (breed), 2, 3 (smal)</td><td>volgende filter</td></tr>
+  <tr><td><span class="num t">4</span></td><td>Statuslabels</td><td>SCAN, PRIO, AGC, P.AMP/ATT10/ATT20/ATT30, NB, NR, NOTCH, ANF, SQL, M-CH, LOCK, P.LOCK, SLP; rood: <b>OVF</b> (dongle overstuurd, verlaag de gain) en <b>BUF</b> (USB- of audiobuffer loopt achter)</td><td></td></tr>
+  <tr><td><span class="num t">5</span></td><td>Klok</td><td>lokale tijd of UTC (MENU &rsaquo; OVERIG)</td><td></td></tr>
+  <tr><td><span class="num t">6</span></td><td>S-meter</td><td>in dB&micro;V (0&ndash;80), oranje streep = piek. Bij RTL is de waarde een schatting (zie <a href="#beperkingen">beperkingen</a>)</td><td>toont dBm</td></tr>
+  <tr><td><span class="num t">7</span></td><td>Frequentie</td><td>MHz.kHz.Hz; rood = buiten het bereik van de tuner</td><td>frequentie invoeren</td></tr>
+  <tr><td><span class="num t">8</span></td><td>VFO / geheugen</td><td>VFO A/B of MEMO met groep en kanaal</td><td>V/M</td></tr>
+  <tr><td><span class="num t">9</span></td><td>HOLD</td><td>bevriest spectrum en waterval; &#9654;&#9654;&#9654; = loopt</td><td>HOLD aan/uit</td></tr>
+  <tr><td><span class="num t">10</span></td><td>Titel</td><td>SPECTRUM SCOPE; bij DV de decodeerinformatie (alleen simulatie)</td><td></td></tr>
+  <tr><td><span class="num t">11</span></td><td>CENTER / FIX</td><td>CENTER: de scope volgt de afstemming. FIX: vast venster, de streep beweegt</td><td>wisselen</td></tr>
+  <tr><td><span class="num t">12</span></td><td>Grid, span/dB</td><td>rasterafstand per hokje en dB per lijn</td><td>volgende span</td></tr>
+  <tr><td><span class="num t">13</span></td><td>Spectrum</td><td>grijs vlak = doorlaatband, witte lijn = afstemfrequentie</td><td rowspan="2">tik = afstemmen (op de TS-stap); slepen: CENTER = afstemmen, FIX = venster schuiven; muiswiel = span</td></tr>
+  <tr><td><span class="num t">14</span></td><td>Waterval</td><td>tijdsverloop, nieuw boven</td></tr>
+  <tr><td><span class="num t">15</span></td><td>Schaal</td><td>&plusmn;kHz ten opzichte van de afstemming (CENTER) of absolute MHz (FIX)</td><td></td></tr>
+  <tr><td><span class="num t">16</span></td><td>Softkeys</td><td>4 pagina's: <b>&lt; 1 &gt;</b> SPAN, HOLD, CENT/FIX, EXPD/SET &middot; <b>&lt; 2 &gt;</b> MODE, FIL, TS, P.AMP/ATT &middot; <b>&lt; 3 &gt;</b> NB, NR, NOTCH, AGC &middot; <b>&lt; 4 &gt;</b> REF, SPEED, KLEUR, CLR WF. In een menu: &#9650; &#9660; &#9664; &#9654; TERUG.</td><td>&lt; n &gt; = volgende pagina</td></tr>
+</table></div>
+<p>De span gaat van &plusmn;2,5 kHz tot &plusmn;500 kHz, bij 2,048 MS/s in de simulatie en met de RTL-SDR bij 3,2 MS/s (zonder offset-tuning al vanaf 2,4 MS/s) tot &plusmn;1 MHz. Alleen spans die in het IQ-venster van de bron passen worden aangeboden (bij RTL met offset-tuning is dat iets minder dan de samplerate). Onder het paneel toont het <b>IQ-venster</b> de volledige bandbreedte die de bron levert, met het scopebereik (geel gestippeld), de doorlaatband en bij RTL de plaats van de DC-piek.</p>
+
+<h3 id="preatt">P.AMP / ATT</h3>
+<div class="grid2">
+  <figure><img src="img/doc/tft-p2.webp" alt="Softkey-pagina 2 met P.AMP/ATT" loading="lazy"><figcaption>Softkey-pagina 2: MODE, FIL, TS en <b>P.AMP/ATT</b>. Het label rechts van AGC toont de stand (hier ATT10).</figcaption></figure>
+  <div>
+    <p>Elke druk op <b>P.AMP/ATT</b> gaat een stap verder: UIT &rarr; P.AMP &rarr; ATT 10 dB &rarr; ATT 20 dB &rarr; ATT 30 dB &rarr; UIT.</p>
+    <ul>
+      <li><b>RTL-SDR</b>: vaste tunerversterking. UIT = AUTO, P.AMP = 49,6 dB, ATT 10 = 19,7 dB, ATT 20 = 8,7 dB, ATT 30 = 0 dB. DIAL B (RF-stand) regelt de versterking daarna per stap verder.</li>
+      <li><b>Simulatie</b>: het gesimuleerde signaal wordt 10 dB sterker (P.AMP) of 10/20/30 dB zwakker; de S-meter zakt mee.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="menu">4. MENU, QUICK en FUNCTION</h2>
+<div class="grid2">
+  <figure><img src="img/doc/tft-menu.webp" alt="MENU met de sectie BRON" loading="lazy"><figcaption>MENU, sectie BRON. Kies een regel met &#9650;/&#9660; (of de pijltjestoetsen), wijzig met &#9664;/&#9654;, de hoofdknop of het muiswiel.</figcaption></figure>
+  <figure><img src="img/doc/tft-function.webp" alt="Het functiescherm met tegels" loading="lazy"><figcaption>FUNCTION: tik op een tegel om te wisselen.</figcaption></figure>
+</div>
+<div class="tw"><table>
+  <tr><th>Sectie</th><th>Instellingen</th></tr>
+  <tr><td>BRON</td><td><b>Signaalbron</b> (simulatie / RTL-SDR) &middot; <b>RTL-apparaat</b> &middot; <b>Tuner (gedetecteerd)</b>, bijv. R820T/R820T2 of R828D (RTL-SDR Blog V4) &middot; <b>Afstembereik</b> &middot; <b>Samplerate RTL</b> (250 kS/s, 1,024 &ndash; 3,2 MS/s; standaard 2,048; met "!" boven 2,4 MS/s) &middot; <b>RF-gain RTL</b> (AUTO of 0&ndash;49,6 dB) &middot; <b>PPM-correctie</b> (&minus;150 &hellip; +150) &middot; <b>Bias-T</b> &middot; <b>Direct sampling HF (Q-tak)</b> &middot; <b>Offset-tuning</b> &middot; <b>USB-transfers tegelijk</b> (2&ndash;4) &middot; <b>Samplerate SIM</b> (256 kS/s, 1,024 of 2,048 MS/s)</td></tr>
+  <tr><td>ONTVANGER</td><td>Afstemstap (TS, AUTO per modus), AGC (snel/middel/traag/uit), ruisblanker NB 1/2, NR + niveau, notch + frequentie, beat cancel (ANF), squelch-niveau, CW-toonhoogte, de-emfase WFM 50 &micro;s (Europa) / 75 &micro;s (VS), DV-systeem, audio-uitgang links/beide/rechts</td></tr>
+  <tr><td>SCOPE</td><td>kleurverloop, watervalsnelheid, referentieniveau (<b>AUTO</b> houdt de ruisvloer net boven de onderrand, of vast 0 &hellip; &minus;60 dBm), dynamisch bereik (50&ndash;100 dB), middeling, zenderlabels (simulatie)</td></tr>
+  <tr><td>OVERIG</td><td>klok lokaal/UTC, sneltoetsen aan/uit, pieptoon, kalibratie-overlay, standaardwaarden herstellen</td></tr>
+</table></div>
+<p><b>QUICK</b> bevat: signaalbron, TS, AGC, NB, NR, notch, squelch, RF-gain (RTL) of samplerate (SIM) en de-emfase.</p>
+
+<h2 id="freq">5. Frequentie invoeren</h2>
+<p>Tik op de frequentie op het scherm, op de frequentie in de snelbalk (telefoon), of druk <kbd>g</kbd> / <kbd>Enter</kbd>.</p>
+<div class="tw"><table>
+  <tr><th>Regel</th><th>Invoer</th><th>Resultaat</th></tr>
+  <tr><td>Getal zonder eenheid &le; 3000 = MHz</td><td><code>7,055</code> &middot; <code>145.5</code> &middot; <code>3000</code></td><td>7,055 MHz &middot; 145,5 MHz &middot; 3 GHz</td></tr>
+  <tr><td>Getal zonder eenheid &gt; 3000 = kHz</td><td><code>7055</code> &middot; <code>14074</code></td><td>7,055 MHz &middot; 14,074 MHz</td></tr>
+  <tr><td>Eenheid erachter (met of zonder spatie)</td><td><code>600000hz</code> &middot; <code>500 khz</code> &middot; <code>145.5mhz</code> &middot; <code>1.09ghz</code> &middot; ook <code>k</code>, <code>m</code>, <code>g</code></td><td>600 kHz &middot; 500 kHz &middot; 145,5 MHz &middot; 1090 MHz</td></tr>
+  <tr><td>Modus erachter</td><td><code>14074 usb</code> &middot; <code>7135 lsb</code> &middot; <code>100 wfm</code> &middot; <code>10130 cw</code> &middot; <code>cwr</code> <code>am</code> <code>fm</code> <code>dv</code></td><td>frequentie + modus</td></tr>
+  <tr><td>Komma of punt als decimaalteken</td><td><code>7,1</code> = <code>7.1</code></td><td></td></tr>
+  <tr><td>Bereik</td><td>10 kHz &hellip; 3 GHz</td><td>anders "kan niet lezen". Buiten het bereik van de RTL-tuner verschijnt <b>BUITEN BEREIK</b> en wordt de dongle niet verzet.</td></tr>
+</table></div>
+
+<h2 id="toetsen">6. Sneltoetsen</h2>
+<div class="tw"><table>
+  <tr><th>Toets</th><th>Functie</th></tr>
+  <tr><td><kbd>j</kbd> <kbd>k</kbd> &middot; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>&darr;</kbd> <kbd>&uarr;</kbd></td><td>afstemmen &minus;/+ &eacute;&eacute;n TS-stap; met shift &times;10, ctrl &times;100, alt &times;1000. <kbd>J</kbd> <kbd>K</kbd> = 10 stappen</td></tr>
+  <tr><td><kbd>u</kbd> <kbd>l</kbd> <kbd>c</kbd> <kbd>r</kbd> <kbd>a</kbd> <kbd>f</kbd> <kbd>w</kbd> <kbd>d</kbd></td><td>USB, LSB, CW, CW-R, AM, FM, WFM, DV</td></tr>
+  <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>FIL1, FIL2, FIL3</td></tr>
+  <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>filter smaller / breder</td></tr>
+  <tr><td><kbd>g</kbd> of <kbd>Enter</kbd></td><td>frequentie invoeren</td></tr>
+  <tr><td><kbd>z</kbd> <kbd>Z</kbd></td><td>scope-span kleiner / groter</td></tr>
+  <tr><td><kbd>h</kbd> &middot; <kbd>x</kbd></td><td>HOLD &middot; M.SCOPE</td></tr>
+  <tr><td><kbd>b</kbd> <kbd>B</kbd></td><td>volgende / vorige band</td></tr>
+  <tr><td><kbd>v</kbd> <kbd>V</kbd> &middot; <kbd>m</kbd></td><td>volume omlaag / omhoog &middot; dempen</td></tr>
+  <tr><td><kbd>q</kbd> <kbd>Q</kbd></td><td>DIAL B (squelch of RF-gain)</td></tr>
+  <tr><td><kbd>n</kbd> &middot; <kbd>o</kbd></td><td>NR aan/uit &middot; notch aan/uit</td></tr>
+  <tr><td><kbd>p</kbd> &middot; <kbd>s</kbd> &middot; <kbd>t</kbd></td><td>POWER &middot; SCAN &middot; VFO A/B</td></tr>
+  <tr><td><kbd>M</kbd> &middot; <kbd>F</kbd> &middot; <kbd>Esc</kbd> of <kbd>Backspace</kbd></td><td>MENU &middot; FUNCTION &middot; sluiten (EXIT)</td></tr>
+  <tr><td><kbd>W</kbd> &middot; <kbd>R</kbd> &middot; <kbd>L</kbd> &middot; <kbd>e</kbd></td><td>MW (opslaan) &middot; V/M &middot; LOCK &middot; SPEECH</td></tr>
+  <tr><td>in MENU / QUICK</td><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd> regel kiezen, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> waarde wijzigen</td></tr>
+</table></div>
+<p class="small">Sneltoetsen werken niet in invoervelden en zijn uit te zetten via MENU &rsaquo; OVERIG.</p>
+
+<h2 id="banden">7. Banden</h2>
+<p>Onder het paneel staan knoppen voor deze banden (<kbd>b</kbd>/<kbd>B</kbd> springt naar de volgende/vorige). Banden buiten het bereik van de huidige bron worden vaag getoond.</p>
+<div class="tw"><table>
+  <tr><th>Band</th><th>Soort</th><th>Bereik</th><th>Modus</th><th>Springt naar</th><th>Met RTL-SDR (R820T)</th></tr>
+      <tr><td>LW</td><td>omroep</td><td>148,5 kHz – 283,5 kHz</td><td>AM</td><td>198 kHz</td><td>nee (alleen SIM)</td></tr>
+      <tr><td>MW</td><td>omroep</td><td>526,5 kHz – 1,6065 MHz</td><td>AM</td><td>1,008 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>160m</td><td>amateur</td><td>1,81 MHz – 1,88 MHz</td><td>LSB</td><td>1,85 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>120m</td><td>omroep</td><td>2,3 MHz – 2,495 MHz</td><td>AM</td><td>2,31 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>90m</td><td>omroep</td><td>3,2 MHz – 3,4 MHz</td><td>AM</td><td>3,205 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>80m</td><td>amateur</td><td>3,5 MHz – 3,8 MHz</td><td>LSB</td><td>3,7 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>75m</td><td>omroep</td><td>3,9 MHz – 4 MHz</td><td>AM</td><td>3,905 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>60m</td><td>omroep</td><td>4,75 MHz – 5,06 MHz</td><td>AM</td><td>4,755 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>49m</td><td>omroep</td><td>5,9 MHz – 6,2 MHz</td><td>AM</td><td>5,905 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>40m</td><td>amateur</td><td>7 MHz – 7,2 MHz</td><td>LSB</td><td>7,135 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>41m</td><td>omroep</td><td>7,2 MHz – 7,45 MHz</td><td>AM</td><td>7,29 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>31m</td><td>omroep</td><td>9,4 MHz – 9,9 MHz</td><td>AM</td><td>9,405 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>30m</td><td>amateur</td><td>10,1 MHz – 10,15 MHz</td><td>CW</td><td>10,13 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>25m</td><td>omroep</td><td>11,6 MHz – 12,1 MHz</td><td>AM</td><td>11,605 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>22m</td><td>omroep</td><td>13,57 MHz – 13,87 MHz</td><td>AM</td><td>13,575 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>20m</td><td>amateur</td><td>14 MHz – 14,35 MHz</td><td>USB</td><td>14,2 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>19m</td><td>omroep</td><td>15,1 MHz – 15,8 MHz</td><td>AM</td><td>15,105 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>16m</td><td>omroep</td><td>17,48 MHz – 17,9 MHz</td><td>AM</td><td>17,485 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>17m</td><td>amateur</td><td>18,068 MHz – 18,168 MHz</td><td>USB</td><td>18,13 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>15m</td><td>amateur</td><td>21 MHz – 21,45 MHz</td><td>USB</td><td>21,3 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>13m</td><td>omroep</td><td>21,45 MHz – 21,85 MHz</td><td>AM</td><td>21,455 MHz</td><td>direct sampling (V3) of V4</td></tr>
+      <tr><td>12m</td><td>amateur</td><td>24,89 MHz – 24,99 MHz</td><td>USB</td><td>24,95 MHz</td><td>ja</td></tr>
+      <tr><td>CB</td><td>dienst</td><td>26,96 MHz – 27,41 MHz</td><td>AM</td><td>27,185 MHz</td><td>ja</td></tr>
+      <tr><td>10m</td><td>amateur</td><td>28 MHz – 29,7 MHz</td><td>USB</td><td>28,45 MHz</td><td>ja</td></tr>
+      <tr><td>FM-omroep</td><td>dienst</td><td>87,5 MHz – 108 MHz</td><td>WFM</td><td>100 MHz</td><td>ja</td></tr>
+      <tr><td>Luchtvaart</td><td>dienst</td><td>118 MHz – 137 MHz</td><td>AM</td><td>118,3 MHz</td><td>ja</td></tr>
+      <tr><td>2m</td><td>amateur</td><td>144 MHz – 146 MHz</td><td>FM</td><td>145,5 MHz</td><td>ja</td></tr>
+      <tr><td>Marifoon</td><td>dienst</td><td>156 MHz – 162,1 MHz</td><td>FM</td><td>156,8 MHz</td><td>ja</td></tr>
+      <tr><td>DAB</td><td>dienst</td><td>174 MHz – 240 MHz</td><td>WFM</td><td>178,352 MHz</td><td>ja</td></tr>
+      <tr><td>70cm</td><td>amateur</td><td>430 MHz – 440 MHz</td><td>FM</td><td>433,5 MHz</td><td>ja</td></tr>
+      <tr><td>PMR446</td><td>dienst</td><td>446 MHz – 446,2 MHz</td><td>FM</td><td>446,00625 MHz</td><td>ja</td></tr>
+      <tr><td>GSM-900</td><td>dienst</td><td>925 MHz – 960 MHz</td><td>WFM</td><td>940 MHz</td><td>ja</td></tr>
+      <tr><td>23cm</td><td>amateur</td><td>1.240 MHz – 1.300 MHz</td><td>FM</td><td>1.296,5 MHz</td><td>ja</td></tr>
+      <tr><td>GSM-1800</td><td>dienst</td><td>1.805 MHz – 1.880 MHz</td><td>WFM</td><td>1.840 MHz</td><td>nee (alleen SIM)</td></tr>
+      <tr><td>Wi-Fi 2,4G</td><td>dienst</td><td>2.400 MHz – 2.483,5 MHz</td><td>WFM</td><td>2.437 MHz</td><td>nee (alleen SIM)</td></tr>
+</table></div>
+
+<h2 id="mobiel">8. Telefoon en tablet</h2>
+<div class="grid2">
+  <figure><img src="img/doc/compact.webp" alt="Compacte indeling op een telefoon" loading="lazy" style="max-width:340px"><figcaption>Compacte indeling op een telefoon (390 px breed).</figcaption></figure>
+  <div>
+    <p>Onder 900 px breed schakelt de console naar een <b>compacte aanraakindeling</b> (de knop <b>Compact / Volledig paneel</b> rechtsboven forceert de keuze):</p>
+    <ul>
+      <li>Een vaste <b>snelbalk</b> bovenaan: POWER, de frequentie (tik = invoeren), de modus, de bron (SIM/RTL), stapknoppen &minus;&minus;&minus; &hellip; +++ (vasthouden = herhalen), S-meter, dempen en volume.</li>
+      <li>Het paneel wordt per sectie getoond: <b>Scherm</b>, <b>Links</b> (POWER, LOCAL, P.LOCK, TIMER, SCAN, PRIO, DIAL A/B), <b>Rechts</b> (DIAL C, GRP, V/M, MW, LOCK, M-CH, hoofdknop) en <b>Alles</b>. Veeg links/rechts over het paneel om te wisselen.</li>
+      <li>Onder het scherm staan MENU, QUICK, FUNCTION, M.SCOPE, SCAN en EXIT als grote knoppen.</li>
+    </ul>
+    <p><b>Android met RTL-SDR</b>: Chrome op Android ondersteunt WebUSB. Gebruik een <b>USB-OTG-adapter</b> (USB-C of micro-USB naar USB-A), steek de dongle in, tik op <b>Verbind RTL-SDR</b>, kies de dongle en bevestig de systeemvraag "Toestaan dat Chrome toegang heeft tot dit USB-apparaat?". Een dongle trekt 250&ndash;300 mA; sommige telefoons leveren dat niet. iPhone/iPad (Safari) kunnen geen USB-dongle aansturen; de simulatie werkt daar wel.</p>
+  </div>
+</div>
+
+<h2 id="rtl">9. RTL-SDR: hardware en drivers</h2>
+<figure><img src="img/doc/rtl.webp" alt="De console met de RTL-SDR als bron" loading="lazy"><figcaption>RTL als bron (opgenomen met de nep-dongle uit <a href="#test">&sect;12</a>): groene <b>RTL</b>-pil, het IQ-venster toont de hele bandbreedte van de dongle. De <b>DC</b>-piek staat door offset-tuning naast het afgestemde signaal; banden buiten het tunerbereik zijn vaag.</figcaption></figure>
+<h3>Ondersteunde hardware</h3>
+<ul>
+  <li>Dongles met de <b>Realtek RTL2832U</b> en een <b>Rafael Micro R820T / R820T2</b> of <b>R828D</b> tuner, zoals de <b>RTL-SDR Blog V3</b> en <b>V4</b> en de meeste "RTL2832U + R820T2"-sticks. USB-ID 0bda:2838 of 0bda:2832.</li>
+  <li>Niet ondersteund: sticks met E4000-, FC0012- of FC0013-tuner. De console meldt dan "Tuner niet ondersteund".</li>
+  <li>De gedetecteerde tuner staat in <b>MENU &rsaquo; BRON &rsaquo; Tuner (gedetecteerd)</b> en in de informatieregel boven het IQ-venster.</li>
+</ul>
+<h3>Windows: WinUSB-driver met Zadig</h3>
+<figure><img src="img/doc/fout-zadig.webp" alt="Foutmelding met de Zadig-stappen" loading="lazy" style="max-width:640px"><figcaption>Zonder WinUSB-driver meldt de console "Geen toegang tot de RTL-SDR" met deze stappen.</figcaption></figure>
+<p>Windows installeert voor een RTL-SDR standaard een DVB-T-televisiedriver of geen driver; de browser kan de dongle dan niet openen. Eenmalig:</p>
+<ol>
+  <li>Download <b>Zadig</b> van <a href="https://zadig.akeo.ie">zadig.akeo.ie</a> en start het (geen installatie nodig).</li>
+  <li>Menu <b>Options &rarr; List All Devices</b> aanvinken.</li>
+  <li>Kies in de lijst <b>"Bulk-In, Interface (Interface 0)"</b>. Kies <i>niet</i> "Interface 1" en niet je toetsenbord of muis.</li>
+  <li>Controleer dat USB ID <code>0BDA 2838</code> (of <code>2832</code>) is, kies rechts <b>WinUSB</b> en klik <b>Replace Driver</b> (of Install Driver).</li>
+  <li>Steek de dongle opnieuw in en laad de console opnieuw. Dezelfde WinUSB-driver werkt ook voor SDR#, SDR++ en andere programma's.</li>
+</ol>
+<h3>Linux: kernelmodule en udev</h3>
+<p>De kernelmodule <code>dvb_usb_rtl28xxu</code> claimt de dongle als DVB-T-ontvanger. Ontkoppel en blokkeer hem, en geef je gebruiker toegang:</p>
+<pre>sudo rmmod dvb_usb_rtl28xxu
+echo "blacklist dvb_usb_rtl28xxu" | sudo tee /etc/modprobe.d/blacklist-rtl.conf
+sudo tee /etc/udev/rules.d/20-rtlsdr.rules &lt;&lt;'EOF'
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", MODE="0666"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2832", MODE="0666"
+EOF
+sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre>
+<p>Steek de dongle daarna opnieuw in. Op ChromeOS is geen extra stap nodig.</p>
+<h3>macOS (Sequoia 15)</h3>
+<ul>
+  <li>Er is <b>geen driver</b> nodig; macOS laat de RTL2832U met rust. Gebruik <b>Chrome</b> of <b>Edge</b> (start-mac.command opent die vanzelf).</li>
+  <li><b>Mac met Apple-chip</b>: bij de eerste keer insteken vraagt macOS <i>"Accessoire toestaan om verbinding te maken?"</i>. Kies <b>Sta toe</b>. Koos je per ongeluk Sta niet toe: dongle opnieuw insteken, of <b>Systeeminstellingen &rsaquo; Privacy en beveiliging &rsaquo; Accessoires toestaan om verbinding te maken</b>.</li>
+  <li>Een USB-C-Mac heeft een gewone USB-C-naar-USB-A-adapter nodig. Een hub zonder eigen voeding kan te weinig stroom geven (de dongle valt dan weg).</li>
+  <li>Zorg dat geen ander programma (SDR++, GQRX, CubicSDR, rtl_tcp) de dongle gebruikt.</li>
+  <li>Bij 2,4 MS/s en hoger kan een Mac op batterij (energiebesparing) samples verliezen; het label <b>BUF</b> waarschuwt dan. Kies 2,048 MS/s of lager.</li>
+</ul>
+<h3>Android (USB-OTG)</h3>
+<p>Zie <a href="#mobiel">hoofdstuk 8</a>. Sluit SDR-apps (zoals "RTL-SDR driver") die de dongle vasthouden.</p>
+<h3 id="beperkingen">Beperkingen en tips</h3>
+<ul>
+  <li><b>Afstembereik</b>: R820T/R820T2 ca. 24 &ndash; 1766 MHz. HF (0,5 &ndash; 28,8 MHz) via <b>Direct sampling (Q-tak)</b> in MENU; daarvoor moet de dongle dat ondersteunen (RTL-SDR Blog V3: antenne op de gewone ingang). De <b>RTL-SDR Blog V4</b> heeft een ingebouwde upconverter en ontvangt 0,5 &ndash; 1766 MHz zonder direct sampling. Daarbuiten toont het scherm <b>BUITEN BEREIK</b> en blijft de dongle waar hij was.</li>
+  <li><b>Samplerate</b>: alleen geldige waarden (225 &ndash; 300 kS/s en 0,9 &ndash; 3,2 MS/s). Standaard 2,048 MS/s. Boven <b>2,4 MS/s</b> kan de dongle of de USB-poort samples verliezen; het label <b>BUF</b> en een melding raden dan een lagere samplerate aan.</li>
+  <li><b>Afstemmen</b>: zolang de frequentie binnen het IQ-venster blijft, schuift de console digitaal (geen USB-verkeer). Pas als je het venster verlaat wordt de dongle verzet. Met <b>offset-tuning</b> staat de dongle Fs/8 naast het signaal, zodat de DC-piek van de RTL2832U buiten de doorlaatband valt.</li>
+  <li><b>Gain</b>: AUTO laat de tuner zelf regelen. Handmatig in de R820T-stappen 0 &hellip; 49,6 dB (DIAL B in RF-stand of MENU). Rood <b>OVF</b> = de 8-bits ADC wordt overstuurd: verlaag de gain.</li>
+  <li><b>PPM</b>: goedkope dongles wijken af. Stem af op een bekende zender (bijv. een FM-omroepzender of een baken) en verander de PPM tot het signaal in het midden staat.</li>
+  <li><b>Bias-T</b> zet 5 V op de antenne-ingang (RTL-SDR Blog V3/V4). Alleen gebruiken met een LNA of actieve antenne; nooit met een antenne die DC kortsluit. Wordt niet bewaard en staat bij elke start uit.</li>
+  <li><b>S-meter bij RTL</b> is een schatting: dBm &asymp; dBFS &minus; gain &minus; 5 dB (bij AUTO wordt 30 dB aangenomen). Niet gekalibreerd.</li>
+  <li><b>DV</b> (D-STAR, P25 &hellip;) wordt alleen in de simulatie "gedecodeerd"; met de RTL-SDR toont het scherm "DV alleen in simulatie".</li>
+  <li>Eén programma tegelijk: sluit andere SDR-software en andere tabbladen met deze console.</li>
+  <li><b>Loskoppelen</b> is veilig: de console schakelt binnen ongeveer 1,5 s zonder herladen over naar de simulatie ("RTL-SDR losgekoppeld &mdash; simulatie actief") en biedt <b>Opnieuw verbinden</b> aan. Steek je de dongle opnieuw in, dan verbindt hij vanzelf.</li>
+</ul>
+
+<h2 id="problemen">10. Problemen oplossen</h2>
+<div class="tw"><table>
+  <tr><th>Melding of symptoom</th><th>Oorzaak</th><th>Oplossing</th></tr>
+  <tr><td>"Deze browser ondersteunt geen WebUSB; gebruik Chrome of Edge."</td><td>Firefox, Safari of iOS</td><td>Gebruik Chrome of Edge. De simulatie werkt in elke moderne browser.</td></tr>
+  <tr><td>"Geen beveiligde verbinding" of "Geopend als bestand"</td><td>pagina geopend via <code>file://</code> (op een Mac: gebruik start-mac.command) of via een netwerkadres zonder https</td><td><code>python -m http.server 8765</code> en open <code>http://localhost:8765/v3/index.html</code></td></tr>
+  <tr><td>"USB geblokkeerd door de pagina-instellingen"</td><td>de console draait in een iframe zonder <code>allow="usb"</code></td><td>open de console in een eigen tabblad, of zet <code>allow="usb"</code> op het iframe</td></tr>
+  <tr><td>"Geen toegang tot de RTL-SDR"</td><td>Windows: geen WinUSB-driver &middot; Linux: kernelmodule of rechten &middot; overal: ander programma of tabblad gebruikt de dongle</td><td>Zadig-stappen, Linux-blacklist en udev-regel (hoofdstuk 9), of het andere programma sluiten</td></tr>
+  <tr><td>Het keuzevenster is leeg</td><td>dongle niet herkend, of driver/kabel</td><td>andere USB-poort zonder hub; op Windows Zadig; op Linux <code>lsusb</code> moet <code>0bda:2838</code> tonen</td></tr>
+  <tr><td>Keuzevenster geannuleerd</td><td>&mdash;</td><td>geen melding; de simulatie blijft actief</td></tr>
+  <tr><td>"Tuner niet ondersteund"</td><td>E4000/FC0012/FC0013</td><td>gebruik een R820T/R820T2/R828D-dongle</td></tr>
+  <tr><td>"&hellip; geen antwoord na &hellip; ms"</td><td>dongle reageert niet (USB-hub, stroom)</td><td>dongle uitnemen, 3 s wachten, in een andere poort steken</td></tr>
+  <tr><td>Label <b>BUF</b>, haperend geluid</td><td>USB levert minder samples dan de samplerate, of de computer is te traag</td><td>lagere samplerate (1,024 MS/s), ander tabblad sluiten, USB-transfers tegelijk op 4</td></tr>
+  <tr><td>Label <b>OVF</b></td><td>8-bits ADC overstuurd door sterke zenders</td><td>gain lager zetten (niet AUTO)</td></tr>
+  <tr><td>"RTL-SDR losgekoppeld &mdash; simulatie actief"</td><td>dongle uitgetrokken, geen samples meer (1,5 s) of herhaalde USB-fouten</td><td>steek hem in (verbindt vanzelf) of klik <b>Opnieuw verbinden</b></td></tr>
+  <tr><td>"BUITEN BEREIK"</td><td>frequentie buiten het tunerbereik</td><td>direct sampling aanzetten (HF, V3), of een andere frequentie kiezen</td></tr>
+  <tr><td>Geen geluid</td><td>POWER uit, gedempt, volume laag, squelch dicht</td><td>POWER, DIAL A, DIAL B (squelch 0 = open)</td></tr>
+</table></div>
+<p class="small">Technische details van elke USB-fout staan in de console van de ontwikkelaarshulpmiddelen van de browser (F12).</p>
+
+<h2 id="sim">11. De simulatie</h2>
+<p>Zonder dongle genereert een eigen Worker real-time IQ-gegevens met ruim 1100 fictieve zenders van 10 kHz tot 3 GHz: AM-omroep op LW/MW/KG, SSB- en CW-verbindingen (met morse), FT8, bakens, FM-omroep met stereopilot, luchtvaart, marifoon, PMR446, DV-signalen, en datasignalen zoals DAB, GSM en Wi-Fi. De ruis neemt met de frequentie af zoals in werkelijkheid, en op HF zitten er impulsstoringen in (probeer NB). Alle namen en roepletters zijn verzonnen. Samplerate SIM: 256 kS/s, 1,024 MS/s (standaard) of 2,048 MS/s (zwaarder voor de processor).</p>
+
+<h2 id="techniek">12. Techniek, kalibratie en licenties</h2>
+<ul>
+  <li>Beide bronnen (SIM en RTL) leveren IQ-blokken aan dezelfde <b>DSP-Worker</b> (overdraagbare ArrayBuffers): NCO-menger, halfband-decimatie, ruisblanker, complex kanaalfilter, demodulator (WFM met 50/75 &micro;s de-emfase, FM, AM, USB/LSB/CW/CW-R), resampler naar de samplerate van de geluidskaart (nooit vast 48 kHz), AGC, NR, notch, ANF en squelch. Het geluid gaat via een MessageChannel rechtstreeks naar een AudioWorklet.</li>
+  <li>Spectrum en waterval van het scherm komen uit een eigen 1024-punts FFT; het IQ-venster onder het paneel uit een 2048-punts FFT van de volledige bandbreedte.</li>
+  <li>Bewaard in <code>localStorage</code> van je browser: bron, gain, PPM, samplerates, laatste frequentie, modus, geheugens en weergave. Er wordt niets verstuurd.</li>
+</ul>
+<h3>Kalibratie van het paneel</h3>
+<p>Alle knoppen zijn op de foto opgemeten. Met <code>index.html?cal=1</code> (of MENU &rsaquo; OVERIG &rsaquo; Kalibratie-overlay) zie je de omtrekken: groen = knop, geel = draaiknop, magenta = LED-afdekking, blauw = scherm.</p>
+<figure><img src="img/doc/kalibratie.webp" alt="Kalibratie-overlay over de foto" loading="lazy"><figcaption>Kalibratie-bewijs (2&times; vergroot): groen = toets, rood = draaiknop, geel = LED-afdekking, cyaan gestreept = het live scherm. Het live scherm is hier verborgen zodat je de gefotografeerde knoppen en het scherm eronder ziet.</figcaption></figure>
+<h3 id="test">Testen zonder dongle: de nep-RTL-SDR</h3>
+<p>Met <code>index.html?mock=rtl</code> laadt de console <code>test/mock-usb.js</code>: een nagebootste <code>navigator.usb</code> met een nep-RTL2832U en R820T-tuner. De echte driver praat ermee alsof het een dongle is; de nep-dongle leest de PLL- en samplerate-registers uit en levert IQ met testzenders op 100,000 en 100,300 MHz (WFM), 125,000 MHz (AM), 145,500 MHz (FM), 433,920 MHz (pulsen) en 7,290 MHz (AM, direct sampling). Zonder <code>?mock=</code> wordt dit bestand nooit geladen.</p>
+<p>Foutgevallen nabootsen (combineren met komma's): <code>denied</code> (geen WinUSB/toegang), <code>busy</code> (bezet), <code>cancel</code> (keuzevenster geannuleerd), <code>e4000</code> (onbekende tuner), <code>slowctl</code> (time-out), <code>stall:12</code> / <code>babble:12</code> (elke 12e overdracht fout), <code>unplug:5</code> (na 5 s losgekoppeld), <code>hang:5</code> (na 5 s geen samples, watchdog), <code>v4</code> (RTL-SDR Blog V4). Voorbeeld: <code>index.html?mock=rtl,stall:12</code>.</p>
+<h3>Licenties</h3>
+<ul>
+  <li>USB-driver: <b>webrtlsdr 3.0.7</b> door Jacobo Tarrio Barreiro, Apache License 2.0 (<a href="js/vendor/LICENSE-webrtlsdr.txt">LICENSE</a>, <a href="js/vendor/NOTICE-webrtlsdr.txt">NOTICE</a>). Meegeleverd in <code>js/vendor/webrtlsdr.js</code>, geen CDN.</li>
+  <li>Paneel en scherm zijn ge&iuml;nspireerd op de Icom IC-R8600; de productfoto dient als achtergrond. Dit is geen product van of verbonden aan Icom.</li>
+</ul>
+</main>
+</body>
+</html>

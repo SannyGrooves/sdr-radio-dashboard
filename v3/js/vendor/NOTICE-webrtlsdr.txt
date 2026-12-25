@@ -1,0 +1,20 @@
+webrtlsdr.js in this folder
+===========================
+
+Contains code from webrtlsdr 3.0.7 (npm package @jtarrio/webrtlsdr), the RTL-SDR
+WebUSB driver by Jacobo Tarrio Barreiro: https://github.com/jtarrio/webrtlsdr
+
+  Copyright 2024 Jacobo Tarrio Barreiro.
+  Licensed under the Apache License, Version 2.0 (see LICENSE-webrtlsdr.txt).
+
+The upstream package ships no NOTICE file; this one records the origin and the changes.
+
+Modifications made for this console (Apache-2.0 section 4b):
+  - Only the low-level driver files of the package's dist/ folder are included:
+    errors.js, rtlsdr/rtldevice.js, rtlsdr/rtlcom.js, rtlsdr/r8xx.js, rtlsdr/r820t.js,
+    rtlsdr/r828d.js and rtlsdr/rtl2832u.js (demodulators, DSP and UI parts are not used).
+  - They are concatenated into one ES module in dependency order. Import lines, 'export'
+    keywords and source-map comments were removed and one export list was appended.
+  - The code itself is unchanged; the original per-file copyright headers are kept.
+
+File: webrtlsdr.js, 62,963 bytes.
