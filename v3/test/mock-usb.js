@@ -22,6 +22,8 @@
  *   unplug:S    after S seconds: 'disconnect' event and pending reads reject (NotFoundError)
  *   hang:S      after S seconds: bulk reads never finish and no event fires (watchdog test)
  *   slowctl     control transfers never answer (timeout test)
+ *   held:S      claimInterface() fails until S seconds after loading (a closing tab still holds the dongle)
+ *   wbusy       claimInterface() fails in the USB worker only
  *   noworker    no WebUSB in the worker: tests the fallback on the main thread
  *   paired      act as if the user already allowed the device (getDevices() returns it)
  * ========================================================================= */
@@ -77,14 +79,20 @@
       if (OPT.denied) throw dex('SecurityError', 'Access denied.');
       this.opened = true;
     }
-    async close() { this.opened = false; this.claimed = false; this.chain = Promise.resolve(); }      // closing aborts pending reads
+    async close() { this.opened = false; await this.releaseInterface(0); this.chain = Promise.resolve(); }      // closing aborts pending reads
     async selectConfiguration(v) { this.configuration = this.configurations[0]; }
     async claimInterface(n) {
       if (OPT.busy) throw dex('NetworkError', 'Unable to claim interface.');
       if (!this.opened) throw dex('InvalidStateError', 'The device must be opened first.');
+      if ((OPT.held && performance.now() < OPT.held * 1000) || (OPT.wbusy && inWorker) || !await this._lock()) throw dex('NetworkError', "Failed to execute 'claimInterface' on 'USBDevice': Unable to claim interface.");
       this.claimed = true;
     }
-    async releaseInterface(n) { this.claimed = false; }
+    /* like the real dongle: one owner over all tabs and workers */
+    _lock() {
+      if (this.unlock) return true;
+      return new Promise(res => navigator.locks.request('mock-dongle', { ifAvailable: true }, l => { res(!!l); return l ? new Promise(r => { this.unlock = r; }) : null; }));
+    }
+    async releaseInterface(n) { this.claimed = false; if (this.unlock) { this.unlock(); this.unlock = null; } }
     async clearHalt(dir, ep) { this.halts = (this.halts || 0) + 1; }
     async reset() { }
     _check() {
@@ -206,7 +214,7 @@
   const fire = type => { const e = new Event(type); e.device = dev; usb.dispatchEvent(e); const h = usb['on' + type]; if (typeof h === 'function') h.call(usb, e); };
   /* the page is in charge; the worker's fake device follows */
   const bc = new BroadcastChannel('mock-usb');
-  const ACT = { unplug() { dev.gone = true; dev.opened = false; fire('disconnect'); }, hang() { dev.hung = true; }, unhang() { dev.hung = false; }, replug() { dev.gone = false; dev.hung = false; fire('connect'); } };
+  const ACT = { unplug() { dev.gone = true; dev.opened = false; dev.releaseInterface(0); fire('disconnect'); }, hang() { dev.hung = true; }, unhang() { dev.hung = false; }, replug() { dev.gone = false; dev.hung = false; fire('connect'); } };
   if (inWorker) { bc.onmessage = e => ACT[e.data](); return; }
   const act = a => { bc.postMessage(a); ACT[a](); };
   if (OPT.unplug) setTimeout(() => act('unplug'), OPT.unplug * 1000);

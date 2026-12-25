@@ -40,5 +40,17 @@ await run('rtl,hang:4', async p => {
   await p.waitForFunction(() => SRC === RTL, null, { timeout: 12000 }); await p.waitForTimeout(2500);
   const s = await p.evaluate(state); check('reconnects by itself after a USB hang', s.src === 'rtl' && s.snr > 10, s);
 });
+await run('rtl,held:2', async p => { await p.waitForTimeout(2000); const s = await p.evaluate(state); check('waits for a dongle that is still held', s.src === 'rtl' && s.snr > 10, s); });
+await run('rtl,wbusy', async p => { await p.waitForTimeout(2000); const s = await p.evaluate(state); check('uses the main thread if the worker cannot claim', s.src === 'rtl' && s.mode === 'main' && s.snr > 10, s); });
+await run('rtl', async p => {
+  await p.reload(); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 });
+  check('reconnects after a page reload', true, '');
+  const q = await p.context().newPage(); await q.goto(url + '?mock=rtl');
+  await q.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await q.waitForTimeout(2500);
+  const [a, b] = [await p.evaluate(state), await q.evaluate(state)];
+  check('a second tab takes over the dongle', a.src === 'sim' && b.src === 'rtl' && b.snr > 10, { first: a.src, second: b });
+  await q.click('h1'); await q.waitForTimeout(2000); const c = await q.evaluate(state);
+  check('the first click starts the sound', c.ctx === 'running' && c.fill > 0.05, c);
+});
 await browser.close();
 process.exit(failed ? 1 : 0);

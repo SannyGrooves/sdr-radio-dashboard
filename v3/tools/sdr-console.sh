@@ -279,6 +279,15 @@ do_status() {
   return 3
 }
 
+usb_owner() {   # ioreg text -> programs that hold an RTL2832U (vendor 3034 = 0x0bda, product 10290 / 10296)
+  awk 'function flush() { if (v && p && o != "") print o; v = p = 0; o = "" }
+    /\+-o / { flush() }
+    /"idVendor" = 3034$/ { v = 1 }
+    /"idProduct" = (10290|10296)$/ { p = 1 }
+    /"UsbExclusiveOwner" = / { o = $0; sub(/.*= "/, "", o); sub(/"$/, "", o) }
+    END { flush() }' | sort -u | head -n 3
+}
+
 do_doctor() {
   local v me f q ok=1 b
   me="$(id -un)"
@@ -332,6 +341,9 @@ do_doctor() {
     else
       info "  no RTL2832U dongle found on USB (plug it in; on Apple silicon answer 'Allow' to the accessory prompt)"
     fi
+    # a USB device or interface that is open in some program carries that program's PID and name
+    b="$( { ioreg -r -c IOUSBHostInterface -l -w0; ioreg -r -c IOUSBHostDevice -l -w0; } 2>/dev/null | usb_owner)"
+    [ -n "$b" ] && info "  in use by: $b"
     b="$(pgrep -lif 'rtl_tcp|rtl_fm|sdrpp|SDR\+\+|gqrx|CubicSDR|dump1090|SDRangel' 2>/dev/null | head -n 3)"
     [ -n "$b" ] && warn "another SDR program may hold the dongle: $b"
   else
