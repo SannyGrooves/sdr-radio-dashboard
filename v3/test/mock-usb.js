@@ -77,7 +77,7 @@
       if (OPT.denied) throw dex('SecurityError', 'Access denied.');
       this.opened = true;
     }
-    async close() { this.opened = false; this.claimed = false; }
+    async close() { this.opened = false; this.claimed = false; this.chain = Promise.resolve(); }      // closing aborts pending reads
     async selectConfiguration(v) { this.configuration = this.configurations[0]; }
     async claimInterface(n) {
       if (OPT.busy) throw dex('NetworkError', 'Unable to claim interface.');
@@ -206,7 +206,7 @@
   const fire = type => { const e = new Event(type); e.device = dev; usb.dispatchEvent(e); const h = usb['on' + type]; if (typeof h === 'function') h.call(usb, e); };
   /* the page is in charge; the worker's fake device follows */
   const bc = new BroadcastChannel('mock-usb');
-  const ACT = { unplug() { dev.gone = true; dev.opened = false; fire('disconnect'); }, hang() { dev.hung = true; }, replug() { dev.gone = false; dev.hung = false; fire('connect'); } };
+  const ACT = { unplug() { dev.gone = true; dev.opened = false; fire('disconnect'); }, hang() { dev.hung = true; }, unhang() { dev.hung = false; }, replug() { dev.gone = false; dev.hung = false; fire('connect'); } };
   if (inWorker) { bc.onmessage = e => ACT[e.data](); return; }
   const act = a => { bc.postMessage(a); ACT[a](); };
   if (OPT.unplug) setTimeout(() => act('unplug'), OPT.unplug * 1000);

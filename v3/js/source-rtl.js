@@ -45,7 +45,13 @@ class RtlSource extends Emitter {
     return '';
   }
   /* serialise all control-transfer work (I2C repeater sequences must not interleave) */
-  ctl(fn, ms, what) { const p = this.q.then(() => withTimeout(fn(), ms || 3000, what || 'USB')); this.q = p.catch(() => {}); return p; }
+  ctl(fn, ms, what) {
+    let real = null;
+    const p = this.q.then(() => { real = fn(); return withTimeout(real, ms || 3000, what || 'USB'); });
+    // a timed-out call cannot be cancelled: give it time to finish, or its transfers mix with the next call
+    this.q = p.catch(e => e instanceof UsbTimeout ? withTimeout(real, 4000, what).catch(() => {}) : undefined);
+    return p;
+  }
   bufBytes() { return Math.max(16384, Math.round(this.rate * 2 * 0.032 / 512) * 512); }
 
   async open(device) {
@@ -292,17 +298,16 @@ function usbPlatform() {
   if (/Mac/i.test(p)) return 'mac';
   return 'other';
 }
-const SERVE_CMD = 'python -m http.server 8765';
-const SERVE_URL = 'http://localhost:8765/v3/index.html';
-/* macOS: the double-click launcher in the v3 folder (start-mac.command) serves v3 itself on 127.0.0.1 */
+const SERVE_URL = 'http://localhost:8765/index.html';
+/* every system has a launcher in the v3 folder; it serves v3 itself on 127.0.0.1 */
 function serveHint() {
-  if (usbPlatform() === 'mac') return { cmd: 'Dubbelklik start-mac.command in de map v3\n(of in Terminal, in de map sdr-console: python3 -m http.server 8765 --bind 127.0.0.1)', url: SERVE_URL };
-  return { cmd: SERVE_CMD, url: SERVE_URL };
+  const cmd = { mac: 'Dubbelklik start-mac.command in de map v3', windows: 'Dubbelklik start-windows.bat in de map v3', linux: 'sh start-linux.sh   (in de map v3)' }[usbPlatform()];
+  return { cmd: cmd || 'python3 tools/sdr-server.py   (in de map v3)', url: SERVE_URL };
 }
 function unsupportedInfo(reason) {
   const sh = serveHint();
   switch (reason) {
-    case 'file': return { title: 'Geopend als bestand (file://)', text: 'Workers en WebUSB werken niet vanaf file://. Start een lokale webserver in de map die v3 bevat:', cmd: sh.cmd, url: sh.url };
+    case 'file': return { title: 'Geopend als bestand (file://)', text: 'Workers en WebUSB werken niet vanaf file://. Start de console zo:', cmd: sh.cmd, url: sh.url };
     case 'insecure': return { title: 'Geen beveiligde verbinding', text: 'WebUSB werkt alleen via https:// of via http://localhost. Start lokaal een server en open de localhost-link:', cmd: sh.cmd, url: sh.url };
     case 'nousb': return { title: 'Geen WebUSB in deze browser', text: 'Deze browser ondersteunt geen WebUSB; gebruik Chrome of Edge (Windows, macOS, Linux, ChromeOS of Android). Firefox, Safari en iOS kunnen geen USB-dongle aansturen. De simulatie blijft werken.' + (usbPlatform() === 'mac' ? ' Op een Mac: installeer Chrome of Edge; start-mac.command opent de console daar automatisch in.' : '') };
     case 'policy': return { title: 'USB geblokkeerd door de pagina-instellingen', text: 'Deze pagina draait in een frame zonder toestemming voor USB (Permissions Policy). Open de console in een eigen tabblad, of geef het iframe allow="usb".' };

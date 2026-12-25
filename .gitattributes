@@ -5,3 +5,5 @@
 *.png binary
 *.zip binary
 *.pl text eol=lf
+*.bat text eol=crlf
+*.py text eol=lf

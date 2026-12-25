@@ -362,8 +362,21 @@ RTL.on('lost', reason => {
   const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven' }[reason] || 'losgekoppeld';
   $('#lostMsg').textContent = 'RTL-SDR ' + why + ' — simulatie actief';
   $('#lostBar').hidden = false;
-  toast('RTL-SDR losgekoppeld — simulatie actief', 6000);
+  toast('RTL-SDR ' + why + ' — simulatie actief', 6000);
+  if (reason !== 'unplug') autoReconnect();
 });
+/* a USB hiccup (not a pulled plug): try once by itself; if it fails again within a minute the button remains */
+let lastAuto = -Infinity;
+function autoReconnect() {
+  if (performance.now() - lastAuto < 60000) return;
+  lastAuto = performance.now();
+  setTimeout(async () => {
+    try {
+      const d = (await withTimeout(navigator.usb.getDevices(), 3000, 'getDevices')).find(isRtlDevice);
+      if (d && SRC === SIM && S.srcPref === 'rtl' && !rtlBusy) { toast('Opnieuw verbinden met de RTL-SDR …'); await openRtl(d, true); }
+    } catch (e) { console.warn('auto reconnect', e); }
+  }, 1500);
+}
 RTL.on('error', e => { toast('RTL-SDR: ' + (e && e.message || e), 3500); });
 let bufWarned = false, badSecs = 0, dropSeen = 0;
 RTL.on('stats', s => {

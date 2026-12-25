@@ -25,13 +25,10 @@ de console in Chrome of Edge. Komt de zip van internet, dan blokkeert Gatekeeper
 keer: Systeeminstellingen → Privacy en beveiliging → **Open toch** (of in Terminal: `bash ` + het
 bestand erin slepen + Enter). Zie handleiding.html, hoofdstuk 1.
 
-**Windows / Linux / met de hand:** in de map `sdr-console` (de map **boven** `v3`):
-
-```
-python -m http.server 8765
-```
-
-Open daarna **http://localhost:8765/v3/index.html** in Chrome of Edge. (Op een Mac: `python3 -m http.server 8765 --bind 127.0.0.1`.)
+**Windows:** dubbelklik `start-windows.bat` in de map `v3` (Python 3.7+ nodig).
+**Linux:** `sh start-linux.sh` in de map `v3`.
+**Met de hand, elk systeem:** `python3 tools/sdr-server.py --open` in de map `v3`, of open daarna zelf
+**http://localhost:8765/index.html** in Chrome of Edge.
 
 WebUSB werkt alleen via `https://` of `http://localhost`. Een `file://`-pagina of een
 LAN-adres via `http://` werkt alleen in simulatie. Bij het laden verschijnt een
@@ -72,6 +69,9 @@ v3/
   start-mac.command           macOS-starter (dubbelklik): rechten herstellen, lokale server, Chrome/Edge openen
   install-mac.sh              macOS-installer (bash install-mac.sh): kopie, rechten, commando sdr-console, PATH
   tools/sdr-console.sh        het commando sdr-console: start, stop, status, open, log, doctor, fix, uninstall
+  start-windows.bat           Windows-starter (dubbelklik)
+  start-linux.sh              Linux-starter; meldt ook TV-driver en USB-rechten
+  tools/sdr-server.py         mini-webserver voor Windows en Linux (juiste bestandstypen, geen oude cache)
   tools/sdr-server.pl         mini-webserver (alleen 127.0.0.1) in Perl, zit standaard in macOS
   handleiding.html            Nederlandse handleiding (met schermafbeeldingen)
   README.md                   dit bestand
@@ -94,6 +94,7 @@ v3/
   js/vendor/webrtlsdr.js      RTL2832U/R820T-driver (Apache-2.0)
   js/vendor/LICENSE-webrtlsdr.txt
   js/vendor/NOTICE-webrtlsdr.txt
+  test/smoke.mjs              test in Chrome met de nep-dongle; draait via GitHub op macOS, Windows en Linux
   test/mock-usb.js            nep-RTL-SDR voor tests; alleen geladen met index.html?mock=... (zie handleiding §12)
 ```
 
@@ -125,13 +126,10 @@ reachable only from this Mac (127.0.0.1, first free port from 8765) and opens th
 Edge. If the zip came from the internet, Gatekeeper blocks the script the first time: System Settings →
 Privacy & Security → **Open Anyway** (or in Terminal: type `bash `, drag the file in, press Enter).
 
-**Windows / Linux / by hand:** from the `sdr-console` folder (the folder **above** `v3`):
-
-```
-python -m http.server 8765
-```
-
-Then open **http://localhost:8765/v3/index.html** in Chrome or Edge. (On a Mac: `python3 -m http.server 8765 --bind 127.0.0.1`.)
+**Windows:** double-click `start-windows.bat` in the `v3` folder (needs Python 3.7+).
+**Linux:** `sh start-linux.sh` in the `v3` folder.
+**By hand, any system:** `python3 tools/sdr-server.py --open` in the `v3` folder, or open
+**http://localhost:8765/index.html** in Chrome or Edge yourself.
 
 WebUSB needs `https://` or `http://localhost`. On a `file://` page or a plain-`http://`
 LAN address the console runs in simulation only. A connect card appears on load: choose

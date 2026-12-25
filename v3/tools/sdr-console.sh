@@ -117,7 +117,7 @@ start_backend() {   # kind bin port -> SRV_PID
   local kind="$1" bin="$2" port="$3"
   case "$kind" in
     perl)   nohup "$bin" "$TOOLS_DIR/sdr-server.pl" "$APP_DIR" "$port" 127.0.0.1 >>"$LOG_FILE" 2>&1 & ;;
-    python) ( cd "$APP_DIR" && exec nohup "$bin" -m http.server "$port" --bind 127.0.0.1 ) >>"$LOG_FILE" 2>&1 & ;;
+    python) nohup "$bin" "$TOOLS_DIR/sdr-server.py" --root "$APP_DIR" --port "$port" >>"$LOG_FILE" 2>&1 & ;;
     ruby)   ( cd "$APP_DIR" && exec nohup "$bin" -run -e httpd -- --port="$port" --bind-address=127.0.0.1 . ) >>"$LOG_FILE" 2>&1 & ;;
     *) return 1 ;;
   esac
@@ -146,7 +146,7 @@ pid_is_ours() {   # the PID in the pid file still belongs to our server?
   kill -0 "$pid" 2>/dev/null || return 1
   cmd="$(ps -p "$pid" -o command= 2>/dev/null)" || return 0       # ps without -o support: trust the pid file
   [ -z "$cmd" ] && return 0
-  case "$cmd" in *sdr-server.pl*|*http.server*|*httpd*|*perl*|*python*|*ruby*) return 0 ;; esac
+  case "$cmd" in *sdr-server.p[ly]*|*"-e httpd"*|*"-m http.server"*) return 0 ;; esac
   return 1
 }
 server_running() {
@@ -190,7 +190,7 @@ fix_permissions() {
   # 2. modes: owner read/write (+x on folders), others read-only
   chmod -R u+rwX,go+rX,go-w "$dir" 2>/dev/null || warn "chmod could not change every file in $dir"
   # 3. executable scripts (zip files and some downloads lose the execute bit)
-  for f in "$dir"/*.command "$dir"/*.sh "$dir"/tools/*.sh "$dir"/tools/*.pl; do
+  for f in "$dir"/*.command "$dir"/*.sh "$dir"/tools/*.sh "$dir"/tools/*.pl "$dir"/tools/*.py; do
     [ -f "$f" ] || continue
     # 4. CRLF line endings break scripts ("bad interpreter: /bin/bash^M")
     if has_cr "$f"; then
@@ -310,7 +310,7 @@ do_doctor() {
     [ $found = 1 ] || { warn "No Chrome/Edge/Brave/Chromium: only the simulation works (Safari has no WebUSB)."; ok=0; }
   fi
   info "== Files in $APP_DIR"
-  for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-server.pl; do
+  for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-server.pl tools/sdr-server.py; do
     [ -r "$APP_DIR/$f" ] || { warn "missing or unreadable: $f"; ok=0; }
   done
   for f in "$APP_DIR"/start-mac.command "$APP_DIR"/install-mac.sh "$TOOLS_DIR"/sdr-console.sh "$TOOLS_DIR"/sdr-server.pl; do

@@ -81,7 +81,7 @@ DEST="${DEST%/}"
 # ---------------------------------------------------------------- checks
 step "Checking the system"
 if [ "$(uname -s)" != "Darwin" ]; then
-  [ "${SDR_ALLOW_NON_MAC:-0}" = 1 ] || die "this installer is for macOS. On Windows/Linux see README.md (python -m http.server)."
+  [ "${SDR_ALLOW_NON_MAC:-0}" = 1 ] || die "this installer is for macOS. On Windows/Linux use start-windows.bat or start-linux.sh."
   warn "not macOS: running in test mode (SDR_ALLOW_NON_MAC=1)."
   OSVER="test"
 else
@@ -150,7 +150,7 @@ fi
 
 # ---------------------------------------------------------------- package check
 step "Checking the package in $SRC_DIR"
-for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-console.sh tools/sdr-server.pl; do
+for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-console.sh tools/sdr-server.pl tools/sdr-server.py; do
   [ -f "$SRC_DIR/$f" ] || die "missing $f - run install-mac.sh from the v3 folder of the download."
 done
 say "Package complete."

@@ -65,9 +65,13 @@
 </ol></nav>
 
 <h2 id="start">1. Starten</h2>
-<p>De console bestaat uit statische bestanden zonder build-stap. Browsers staan Workers, AudioWorklet en WebUSB niet toe vanaf <code>file://</code>, dus start een kleine lokale webserver in de map <b>boven</b> <code>v3</code>:</p>
-<pre>python -m http.server 8765</pre>
-<p>Open daarna <a href="http://localhost:8765/v3/index.html">http://localhost:8765/v3/index.html</a> in <b>Chrome</b> of <b>Edge</b>. <code>localhost</code> telt als beveiligde verbinding; via een IP-adres van je netwerk werkt WebUSB alleen met https.</p>
+<p>De console bestaat uit statische bestanden zonder build-stap. Browsers staan Workers, AudioWorklet en WebUSB niet toe vanaf <code>file://</code>, dus start de console met het startbestand in de map <code>v3</code>:</p>
+<ul>
+  <li><b>Windows:</b> dubbelklik <b>start-windows.bat</b> (Python 3.7 of nieuwer nodig).</li>
+  <li><b>Linux:</b> <code>sh start-linux.sh</code></li>
+  <li><b>Mac:</b> <b>start-mac.command</b>, zie hieronder.</li>
+</ul>
+<p>De console opent in <b>Chrome</b> of <b>Edge</b> op <a href="http://localhost:8765/index.html">http://localhost:8765/index.html</a>. <code>localhost</code> telt als beveiligde verbinding; via een IP-adres van je netwerk werkt WebUSB alleen met https.</p>
 <h3 id="mac">Op een Mac (Catalina 10.15 t/m Tahoe 26)</h3>
 <p><b>Installeren via Terminal (aanbevolen):</b> open Terminal, ga naar de map <code>v3</code> en typ <code>bash install-mac.sh</code>. De installer kopieert de console naar <code>~/Applications/SDR-Console</code>, <b>herstelt de rechten automatisch</b> (uitvoerbare scripts, de quarantaine-vlag van de download, Windows-regeleinden en &ndash; na een vraag &ndash; bestanden van een eerdere installatie met sudo), zet het commando <code>sdr-console</code> in <code>~/.local/bin</code> en start de console. Daarna in een nieuw Terminal-venster: <code>sdr-console start</code>, <code>stop</code>, <code>status</code>, <code>open</code>, <code>doctor</code> (controleert macOS, browser, rechten en de dongle), <code>fix</code> en <code>uninstall</code>. Er zijn geen beheerdersrechten nodig. De webserver is een klein Perl-script (<code>tools/sdr-server.pl</code>, alleen bereikbaar vanaf deze Mac); Perl zit in elke macOS-versie.</p>
 <p><b>Zonder installeren:</b></p>
@@ -77,9 +81,9 @@
   <li>Er opent een Terminal-venster. Het script start een webserver die <b>alleen op deze Mac</b> bereikbaar is (127.0.0.1), kiest een vrije poort vanaf 8765 en opent de console in <b>Chrome</b> of <b>Edge</b> (ook Brave of Chromium). Safari en Firefox hebben geen WebUSB; daar werkt alleen de simulatie.</li>
   <li>Sluit het Terminal-venster (of druk <kbd>Ctrl</kbd>+<kbd>C</kbd>) om de server te stoppen.</li>
 </ol>
-<p>Het script gebruikt <code>python3</code> uit de <b>Command Line Tools</b> (of Homebrew). Zijn die er niet, dan valt het terug op de meegeleverde Ruby; lukt ook dat niet, dan vraagt macOS om de Command Line Tools te installeren (<code>xcode-select --install</code>). Met de hand kan het ook, in Terminal in de map <b>boven</b> <code>v3</code>:</p>
-<pre>python3 -m http.server 8765 --bind 127.0.0.1</pre>
-<p>en open dan <a href="http://localhost:8765/v3/index.html">http://localhost:8765/v3/index.html</a> in Chrome of Edge.</p>
+<p>Het script gebruikt <code>python3</code> uit de <b>Command Line Tools</b> (of Homebrew). Zijn die er niet, dan valt het terug op de meegeleverde Ruby; lukt ook dat niet, dan vraagt macOS om de Command Line Tools te installeren (<code>xcode-select --install</code>). Met de hand kan het ook, in Terminal in de map <code>v3</code>:</p>
+<pre>python3 tools/sdr-server.py</pre>
+<p>en open dan <a href="http://localhost:8765/index.html">http://localhost:8765/index.html</a> in Chrome of Edge.</p>
 <div class="grid2">
   <figure><img src="img/doc/verbinden.webp" alt="Verbindingskaart met de knoppen Verbind RTL-SDR en Simulatie gebruiken" loading="lazy"><figcaption>Bij het openen verschijnt de verbindingskaart. De simulatie draait al op de achtergrond; er komt geen USB-vraag tot je zelf op <b>Verbind RTL-SDR</b> klikt.</figcaption></figure>
   <div>
@@ -330,7 +334,7 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre>
 <div class="tw"><table>
   <tr><th>Melding of symptoom</th><th>Oorzaak</th><th>Oplossing</th></tr>
   <tr><td>"Deze browser ondersteunt geen WebUSB; gebruik Chrome of Edge."</td><td>Firefox, Safari of iOS</td><td>Gebruik Chrome of Edge. De simulatie werkt in elke moderne browser.</td></tr>
-  <tr><td>"Geen beveiligde verbinding" of "Geopend als bestand"</td><td>pagina geopend via <code>file://</code> (op een Mac: gebruik start-mac.command) of via een netwerkadres zonder https</td><td><code>python -m http.server 8765</code> en open <code>http://localhost:8765/v3/index.html</code></td></tr>
+  <tr><td>"Geen beveiligde verbinding" of "Geopend als bestand"</td><td>pagina geopend via <code>file://</code> of via een netwerkadres zonder https</td><td>start-windows.bat, start-mac.command of <code>sh start-linux.sh</code> gebruiken</td></tr>
   <tr><td>"USB geblokkeerd door de pagina-instellingen"</td><td>de console draait in een iframe zonder <code>allow="usb"</code></td><td>open de console in een eigen tabblad, of zet <code>allow="usb"</code> op het iframe</td></tr>
   <tr><td>"Geen toegang tot de RTL-SDR"</td><td>Windows: geen WinUSB-driver &middot; Linux: kernelmodule of rechten &middot; overal: ander programma of tabblad gebruikt de dongle</td><td>Zadig-stappen, Linux-blacklist en udev-regel (hoofdstuk 9), of het andere programma sluiten</td></tr>
   <tr><td>Het keuzevenster is leeg</td><td>dongle niet herkend, of driver/kabel</td><td>andere USB-poort zonder hub; op Windows Zadig; op Linux <code>lsusb</code> moet <code>0bda:2838</code> tonen</td></tr>
