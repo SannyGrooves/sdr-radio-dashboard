@@ -27,13 +27,22 @@ async function run(mock, fn) {
   await page.context().close();
 }
 await run('rtl', async p => {
-  await p.waitForTimeout(4000);
+  // a gap while everything is still starting on a busy test machine says nothing about page freezes: first 5 s without one (at most 30 s)
+  const settle = await p.evaluate(async () => {
+    const t0 = performance.now(), gaps = []; let u = M.under, last = t0;
+    while (performance.now() - last < 5000 && performance.now() - t0 < 30000) { await new Promise(r => setTimeout(r, 50)); if (M.under !== u) { u = M.under; last = performance.now(); gaps.push(Math.round(last - t0)); } }
+    return { ms: Math.round(performance.now() - t0), gaps };
+  });
   const a = await p.evaluate(state);
-  await p.evaluate(() => { window.__j = setInterval(() => { const t = performance.now(); while (performance.now() - t < 150); }, 1000); });
+  await p.evaluate(() => {
+    window.__g = []; let u = M.under, d = M.rtlStats ? M.rtlStats.dropped : 0, froze = 0; const t0 = performance.now();
+    setInterval(() => { const t = froze = performance.now(); while (performance.now() - t < 150); }, 1000);
+    setInterval(() => { if (M.under !== u) { u = M.under; const now = performance.now(), k = M.rtlStats.dropped; __g.push({ at: Math.round(now - t0), afterFreeze: Math.round(now - froze), dropped: k - d }); d = k; } }, 20);
+  });
   await p.waitForTimeout(10000);
   const b = await p.evaluate(state);
   check('receives in the USB worker with AudioWorklet', b.src === 'rtl' && b.mode === 'worker' && b.audio === 'AudioWorklet' && b.ctx === 'running' && b.snr > 10, b);
-  check('no sound gaps while the page freezes 150 ms every second (10 s)', b.under === a.under, { before: a.under, after: b.under });
+  check('no sound gaps while the page freezes 150 ms every second (10 s)', b.under === a.under, { before: a.under, after: b.under, settle, gaps: await p.evaluate(() => __g) });
 });
 await run('rtl,noworker', async p => { await p.waitForTimeout(3000); const s = await p.evaluate(state); check('falls back to the main thread', s.src === 'rtl' && s.mode === 'main' && s.snr > 10, s); });
 await run('rtl,hang:4', async p => {
