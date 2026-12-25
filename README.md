@@ -78,7 +78,9 @@ Afterwards, in a new Terminal window:
 | `sdr-console open` | open the console in the browser (starts the server if needed) |
 | `sdr-console doctor` | check macOS version, browsers, server backends, permissions and whether the RTL-SDR dongle is plugged in |
 | `sdr-console fix` | repair permissions again (execute bits, quarantine, ownership, line endings) |
-| `sdr-console log` | last lines of the server log |
+| `sdr-console start log` | start with the **event log** on (see [Event log](#event-log)); also works while the console is running |
+| `sdr-console log` | show the end of the event log and the server log |
+| `sdr-console log stop` / `log clear` | switch the event log off / empty it |
 | `sdr-console uninstall` | remove the install folder, the command and the PATH lines |
 
 **Which web server?** The console needs a small local web server. Every macOS from Catalina to Tahoe
@@ -212,6 +214,25 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 **Try it without hardware:** open `http://localhost:8765/v3/index.html?mock=rtl`. This loads a fake
 RTL-SDR (`v3/test/mock-usb.js`) with test stations on 100.0, 100.3, 125.0, 145.5 and 433.92 MHz, so you
 can see the whole RTL path, menus and error messages. See §12 of the manual for the error simulations.
+
+---
+
+## Event log
+
+For finding out afterwards why the sound stuttered, stopped, or the dongle dropped out:
+
+| System | Switch on | Switch off |
+|---|---|---|
+| macOS | `sdr-console start log` | `sdr-console log stop` |
+| Windows (Command Prompt, in `v3`) | `start-windows.bat log` | `start-windows.bat nolog` |
+| Linux | `sh v3/start-linux.sh log` | `sh v3/start-linux.sh nolog` |
+
+The log is `.run/console.log` in the console's folder (macOS install: `~/Applications/SDR-Console/.run/console.log`).
+It records USB connections, drops and errors, sound interruptions, page freezes, script errors and a status line every
+10 seconds. It works on a console that is already open, and then includes what happened since that page was loaded. It
+stays on after a restart; above 5 MB the old part moves to `console.log.1`. The file never leaves your computer by
+itself. It contains your browser version and the frequencies you tuned to; on macOS also the output of
+`sdr-console doctor` (with your user name). Attach it when you report a problem.
 
 ---
 

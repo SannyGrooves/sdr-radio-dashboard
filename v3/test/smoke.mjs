@@ -1,7 +1,9 @@
 /* Smoke test of the real console in Chrome with the fake dongle (mock-usb.js), through the real local server.
  *   npm i --no-save playwright-core && node v3/test/smoke.mjs <console-url>
+ * Start the server with 'log' (start-linux.sh log): the event log is tested too.
  * CHROME=<path> uses that browser instead of the installed Chrome. */
 import { chromium } from 'playwright-core';
+import { readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 const url = process.argv[2] || 'http://localhost:8765/index.html', base = new URL('.', url), ci = !!process.env.GITHUB_ACTIONS;
 let failed = 0;
 const line = (kind, t) => console.log(ci ? `::${kind} title=${process.platform}::${t}` : t);
@@ -21,7 +23,7 @@ async function run(mock, fn) {
   await page.goto(url + '?mock=' + mock); await page.click('#ccRtl');
   try { await page.waitForFunction(() => SRC === RTL, null, { timeout: 20000 }); await fn(page); }
   catch (e) { check(mock, false, String(e.message).slice(0, 200)); }
-  check(mock + ': no page errors', !errs.length, errs);
+  check(mock + ': no page errors', !errs.filter(e => e !== 'smoke-fout').length, errs);      // thrown on purpose by the log test
   await page.context().close();
 }
 await run('rtl', async p => {
@@ -66,5 +68,24 @@ await run('rtl', async p => {
   const t = await p.evaluate(() => ({ tone: !!SND.tone, ctx: A.ctx.state, report: soundReport() }));
   check('test tone and report without the dongle', t.tone && t.ctx === 'running' && /bron: sim/.test(t.report), t);
 });
+const logFile = new URL('../.run/console.log', import.meta.url), flag = new URL('../.run/log-on', import.meta.url);
+const post = headers => fetch(new URL('log', base), { method: 'POST', headers, body: 'smoke\x1b[31m\n' });
+check('the event log is on', (await (await fetch(new URL('log', base))).text()).trim() === 'on', '');
+check('the log refuses requests without its header', (await post({})).status === 403, '');
+await run('rtl,stall:40', async p => {
+  await p.waitForTimeout(3000);
+  await p.evaluate(() => { const t = performance.now(); while (performance.now() - t < 900); });
+  await p.evaluate(() => { setTimeout(() => { throw new Error('smoke-fout'); }); });
+  await p.waitForTimeout(12000);
+  const tab = await p.evaluate(() => LOG.tab), mine = () => readFileSync(logFile, 'utf8').split('\n').filter(l => l.includes('[' + tab + ']'));
+  const t = mine().join('\n'), want = { start: /log aan;/, connected: /usb +verbonden: .*worker/, worker: /USB-worker: .*stall/, freeze: /hapert +pagina reageerde \d+ ms/, error: /fout +Error: smoke-fout/, status: /status bron rtl, .*stalls [1-9]/ };
+  const missing = Object.keys(want).filter(k => !want[k].test(t));
+  check('the log has the connection, USB errors, freezes, script errors and status', !missing.length, missing.length ? { missing, t: t.slice(0, 1500) } : { lines: mine().length });
+  rmSync(flag); await p.waitForTimeout(6000); const n = mine().length; await p.evaluate(() => LOG.add('test', 'terwijl uit')); await p.waitForTimeout(6000);
+  const off = mine().length; writeFileSync(flag, ''); await p.waitForTimeout(6000);
+  check('switching the log off and on works on an open page, and nothing is lost', off === n && mine().some(l => l.includes('terwijl uit')), { n, off, after: mine().length });
+  await p.reload(); await p.waitForTimeout(500); check('a reload is logged', mine().some(l => l.includes('gesloten of herladen')), '');
+});
+await post({ 'X-SDR-Log': '1' }); check('no control codes in the log', existsSync(logFile) && /smoke\[31m\n/.test(readFileSync(logFile, 'utf8')), '');
 await browser.close();
 process.exit(failed ? 1 : 0);

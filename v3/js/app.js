@@ -18,6 +18,7 @@ const STORE_KEY = 'ic-r8600-sdr-console-v3';
 
 let toastT = 0;
 function toast(msg, ms) {
+  LOG.add('melding', msg);
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2200);
 }
@@ -203,7 +204,7 @@ function audioStart() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { toast('Deze browser heeft geen Web Audio'); return Promise.resolve(false); }
       A.ctx = new AC({ latencyHint: 'playback' });       // larger sound-card buffer: fewer drop-outs
-      A.ctx.onstatechange = () => { if (S.power && A.ctx.state !== 'running' && A.ctx.state !== 'closed') A.ctx.resume().catch(() => {}); };   // after sleep / another audio device
+      A.ctx.onstatechange = () => { LOG.add('audio', A.ctx.state); if (S.power && A.ctx.state !== 'running' && A.ctx.state !== 'closed') A.ctx.resume().catch(() => {}); };   // after sleep / another audio device
       A.an = A.ctx.createAnalyser(); A.an.fftSize = 4096; A.an.smoothingTimeConstant = 0.5; A.an.minDecibels = -110; A.an.maxDecibels = -10;
       A.fbuf = new Float32Array(A.an.frequencyBinCount); A.tbuf = new Float32Array(A.an.fftSize);
       A.an.connect(A.ctx.destination);
@@ -338,6 +339,7 @@ async function openRtl(dev, auto) {
   catch (e) { handleRtlErr(e, e.stage || 'open'); return false; }
   rtlBusy = false;
   S.rtlRate = RTL.rate;
+  LOG.add('usb', 'verbonden: ' + name + ', ' + RTL.tunerName + ', ' + RTL.rate + ' S/s, ' + RTL.mode);
   switchSource(RTL);
   S.srcPref = 'rtl'; saveState();
   $('#lostBar').hidden = true;
@@ -751,6 +753,7 @@ function init() {
   SIM.start();
   flushParams(); syncRig();
   cardOpen();
+  LOG.init();
   initUsb();
   requestAnimationFrame(frame);
 }

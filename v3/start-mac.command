@@ -11,6 +11,7 @@
 #   - Catalina ... Sonoma: Control-click the file > Open > Open.
 #   - Sequoia, Tahoe: click Done, then System Settings > Privacy & Security > "Open Anyway".
 #   - Any version, in Terminal:  bash <drag this file here>   and press Enter.
+# For finding problems, in Terminal:  bash start-mac.command log   (keeps an event log in .run/console.log)
 # To install it permanently with the 'sdr-console' command:  bash install-mac.sh
 # =============================================================================
 DIR="$(cd "$(dirname "$0")" && pwd -P)"

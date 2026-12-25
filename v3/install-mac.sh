@@ -150,7 +150,7 @@ fi
 
 # ---------------------------------------------------------------- package check
 step "Checking the package in $SRC_DIR"
-for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-console.sh tools/sdr-server.pl tools/sdr-server.py; do
+for f in index.html js/log.js js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-console.sh tools/sdr-server.pl tools/sdr-server.py; do
   [ -f "$SRC_DIR/$f" ] || die "missing $f - run install-mac.sh from the v3 folder of the download."
 done
 say "Package complete."
@@ -185,12 +185,16 @@ else
   mkdir -p "$parent" 2>/dev/null; [ -w "$parent" ] || die "cannot write to $parent - choose another folder with --dir"
   mkdir -p "$DEST" || die "cannot create $DEST"
   [ -w "$DEST" ] || die "$DEST is not writable"
+  # .run holds this install's logs and settings: never replace it with the one from the download folder
+  [ -d "$DEST/.run" ] && { rm -rf "$DEST/.run-keep"; mv "$DEST/.run" "$DEST/.run-keep" || die "cannot move $DEST/.run"; }
   if command -v ditto >/dev/null 2>&1; then
     ditto "$SRC_DIR" "$DEST" || die "copy failed"
   else
     cp -R "$SRC_DIR/." "$DEST/" || die "copy failed"
   fi
-  rm -rf "$DEST/.git" "$DEST/.run/server.pid" "$DEST/.run/port"
+  rm -rf "$DEST/.git" "$DEST/.run"
+  [ -d "$DEST/.run-keep" ] && mv "$DEST/.run-keep" "$DEST/.run"
+  rm -f "$DEST/.run/server.pid" "$DEST/.run/port"
   say "Files copied."
 fi
 {
@@ -247,7 +251,8 @@ fi
 # ---------------------------------------------------------------- summary
 step "Done"
 say "Installed in:   $DEST"
-say "Command:        $CMD_NAME start | stop | status | open | doctor | fix | uninstall"
+say "Command:        $CMD_NAME start | stop | status | open | log | doctor | fix | uninstall"
+say "Problems?       $CMD_NAME start log   writes a log file for finding the cause"
 if [ "$ON_PATH" = 0 ]; then
   say "                (open a new Terminal window first, or use the full path: $BIN_DIR/$CMD_NAME)"
 fi

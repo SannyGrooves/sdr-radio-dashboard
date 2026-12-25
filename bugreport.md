@@ -160,6 +160,16 @@ Browsers only allow sound after a click, and an automatic connection has none. T
   low volume, squelch, silent output), plays a test tone without the dongle, and copies a report.
 - `doctor` explains what "in use by Google Chrome" means.
 
+## Update: event log
+
+**25. Problems could not be traced afterwards**
+Errors were only visible in the browser's developer tools, and gone after a reload.
+*Fix:* `sdr-console start log` (Windows: `start-windows.bat log`, Linux: `sh start-linux.sh log`) keeps an event log in
+`.run/console.log`: USB connections, drops and errors, sound interruptions and why it is silent, page freezes, script
+errors, and a status line every 10 seconds (measured rate, stalls, skipped blocks, sound buffer, memory). It stays on
+until `sdr-console log stop`. The page also remembers what happened before the log was switched on, until it is reloaded.
+The file stays on your computer. It holds the browser version and tuned frequencies; on macOS also the output of `doctor`.
+
 ## Still open
 
 - **No test with a real dongle** on any system. The simulated one cannot show USB driver problems, such as Zadig on

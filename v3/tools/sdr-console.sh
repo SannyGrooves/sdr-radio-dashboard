@@ -14,7 +14,10 @@
 #   stop      stop the server            restart   stop + start
 #   status    show whether it runs, URL, backend and PID
 #   open      open the console in the browser (starts the server if needed)
-#   log       show the last lines of the server log
+#   start log switch the event log on, and start the console if it does not run yet. The console then
+#             writes what happens (USB, sound, freezes, errors) to .run/console.log until 'log stop'
+#   log       show the end of the event log and the server log
+#   log stop  switch the event log off (the file is kept)      log clear   empty the event log
 #   doctor    check macOS, browsers, server backends, permissions and the RTL-SDR dongle
 #   fix       repair permissions: execute bits, quarantine flags, ownership, line endings
 #   uninstall remove an installed copy (see install-mac.sh --uninstall)
@@ -37,6 +40,8 @@ PID_FILE="$RUN_DIR/server.pid"
 PORT_FILE="$RUN_DIR/port"
 BACKEND_FILE="$RUN_DIR/backend"
 LOG_FILE="$RUN_DIR/server.log"
+EVENT_LOG="$RUN_DIR/console.log"      # written by the server for js/log.js while LOG_FLAG exists
+LOG_FLAG="$RUN_DIR/log-on"
 DEFAULT_PORT=8765
 
 QUIET=0; ASSUME_YES=0; NO_BROWSER=0; NO_SUDO=0; WANT_PORT=""
@@ -243,13 +248,15 @@ do_start() {   # fg | bg
     die "the server did not start (see: sdr-console log)"
   fi
   echo "$SRV_PID" > "$PID_FILE"; echo "$port" > "$PORT_FILE"; echo "$kind $bin" > "$BACKEND_FILE"
+  log_line "server started: $kind, port $port, PID $SRV_PID"
+  if log_on && [ "$kind" = ruby ]; then warn "the Ruby server cannot write the event log; install python3 for that."; fi
   url="http://localhost:$port/index.html"
   info "IC-R8600 SDR console running: $url"
   say  "  folder:  $APP_DIR"
   say  "  server:  $kind ($bin), 127.0.0.1:$port only, PID $SRV_PID"
   open_browser "$url"
   if [ "$mode" = fg ]; then
-    trap 'kill "$SRV_PID" 2>/dev/null; rm -f "$PID_FILE" "$PORT_FILE"; echo; echo "Server stopped."; exit 0' INT TERM HUP
+    trap 'kill "$SRV_PID" 2>/dev/null; log_line "server stopped"; rm -f "$PID_FILE" "$PORT_FILE"; echo; echo "Server stopped."; exit 0' INT TERM HUP
     say ""
     say "Close this window or press Ctrl+C to stop the server."
     wait "$SRV_PID"
@@ -266,6 +273,7 @@ do_stop() {
   while kill -0 "$pid" 2>/dev/null && [ $i -lt 15 ]; do sleep 0.2; i=$((i + 1)); done
   kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
   rm -f "$PID_FILE" "$PORT_FILE"
+  log_line "server stopped"
   say "Server stopped (PID $pid)."
 }
 
@@ -273,8 +281,10 @@ do_status() {
   if server_running; then
     local code; code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$(current_url)" 2>/dev/null)"
     info "Running: $(current_url)  (PID $(cat "$PID_FILE"), $(cat "$BACKEND_FILE" 2>/dev/null), HTTP ${code:-?})"
+    log_on && info "Event log: on ($EVENT_LOG)"
     return 0
   fi
+  log_on && info "Event log: on ($EVENT_LOG)"
   info "Not running. Start it with: sdr-console start"
   return 3
 }
@@ -319,7 +329,7 @@ do_doctor() {
     [ $found = 1 ] || { warn "No Chrome/Edge/Brave/Chromium: only the simulation works (Safari has no WebUSB)."; ok=0; }
   fi
   info "== Files in $APP_DIR"
-  for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-server.pl tools/sdr-server.py; do
+  for f in index.html js/log.js js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-server.pl tools/sdr-server.py; do
     [ -r "$APP_DIR/$f" ] || { warn "missing or unreadable: $f"; ok=0; }
   done
   for f in "$APP_DIR"/start-mac.command "$APP_DIR"/install-mac.sh "$TOOLS_DIR"/sdr-console.sh "$TOOLS_DIR"/sdr-server.pl; do
@@ -357,10 +367,46 @@ do_doctor() {
   [ $ok = 1 ]
 }
 
-usage() { sed -n '2,30p' "$SELF" | sed 's/^# \{0,1\}//'; }
+log_on() { [ -f "$LOG_FLAG" ]; }
+log_line() { log_on && printf '%s [sdr-console] %s\n' "$(date '+%Y-%m-%d %H:%M:%S%z')" "$*" >> "$EVENT_LOG"; return 0; }
+log_enable() {   # the system report goes in first, so one file has everything
+  ensure_run_dir
+  : > "$LOG_FLAG" || die "cannot write $LOG_FLAG - run: sdr-console fix"
+  log_line "log on"
+  do_doctor 2>&1 | sed 's/^/    /' >> "$EVENT_LOG"
+}
+do_start_log() {   # fg | bg
+  log_enable
+  if [ "$1" = bg ] && server_running; then
+    say "Event log is on. An open console joins within 10 seconds; no console open? Run: sdr-console open"
+    case "$(cat "$BACKEND_FILE" 2>/dev/null)" in ruby*) warn "the Ruby server cannot write the event log. Run: SDR_SERVER=perl sdr-console restart" ;; esac
+  else
+    [ "$1" = fg ] && say "Event log: $EVENT_LOG"
+    do_start "$1"
+  fi
+  say "  log file: $EVENT_LOG"
+  say "  show it:  sdr-console log        stop logging: sdr-console log stop"
+}
+do_log() {   # "" | start | stop | clear
+  case "$1" in
+    start) do_start_log bg ;;
+    stop)  if log_on; then log_line "log off"; rm -f "$LOG_FLAG"; fi
+           say "Event log is off."; [ -f "$EVENT_LOG" ] && say "  kept: $EVENT_LOG" ;;
+    clear) rm -f "$EVENT_LOG" "$EVENT_LOG.1"; say "Event log emptied." ;;
+    *)     log_on && info "== Event log (on): $EVENT_LOG" || info "== Event log (off; switch on with: sdr-console start log): $EVENT_LOG"
+           [ -f "$EVENT_LOG" ] && tail -n 40 "$EVENT_LOG" || info "No events yet."
+           info "== Server log: $LOG_FILE"
+           [ -f "$LOG_FILE" ] && tail -n 15 "$LOG_FILE" || info "No log yet." ;;
+  esac
+  return 0
+}
+
+usage() { sed -n '2,32p' "$SELF" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- main
 CMD="${1:-help}"; [ $# -gt 0 ] && shift
+SUB=""
+case "$CMD ${1:-}" in "start log"|"run log"|"restart log"|"log start"|"log stop"|"log clear") SUB="$1"; shift ;; esac
 while [ $# -gt 0 ]; do
   case "$1" in
     --port) [ $# -ge 2 ] || die "--port needs a number"; WANT_PORT="$2"; shift ;;
@@ -376,13 +422,13 @@ done
 case "$WANT_PORT" in ''|*[!0-9]*) [ -z "$WANT_PORT" ] || die "invalid port: $WANT_PORT" ;; esac
 
 case "$CMD" in
-  start)     do_start bg ;;
-  run)       do_start fg ;;
+  start)     if [ -n "$SUB" ]; then do_start_log bg; else do_start bg; fi ;;
+  run)       if [ -n "$SUB" ]; then do_start_log fg; else do_start fg; fi ;;
   stop)      do_stop ;;
-  restart)   do_stop; do_start bg ;;
+  restart)   do_stop; if [ -n "$SUB" ]; then do_start_log bg; else do_start bg; fi ;;
   status)    do_status ;;
   open)      if server_running; then NO_BROWSER=0; open_browser "$(current_url)"; else do_start bg; fi ;;
-  log)       [ -f "$LOG_FILE" ] && tail -n 40 "$LOG_FILE" || info "No log yet." ;;
+  log)       do_log "$SUB" ;;
   doctor)    do_doctor ;;
   fix)       fix_permissions "$APP_DIR"; say "Permissions checked in $APP_DIR." ;;
   uninstall) [ -f "$APP_DIR/install-mac.sh" ] || die "install-mac.sh not found in $APP_DIR"

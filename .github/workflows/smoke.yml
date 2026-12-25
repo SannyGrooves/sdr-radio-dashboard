@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux, os: ubuntu-latest, start: 'sh v3/start-linux.sh --no-open' }
-          - { name: Windows, os: windows-latest, start: 'cd v3 && cmd //c start-windows.bat --no-open' }
-          - { name: macOS (Perl server), os: macos-latest, start: 'bash v3/start-mac.command --no-browser' }
-          - { name: macOS (Python server), os: macos-latest, start: 'SDR_SERVER=python bash v3/start-mac.command --no-browser' }
+          - { name: Linux, os: ubuntu-latest, start: 'sh v3/start-linux.sh log --no-open' }
+          - { name: Windows, os: windows-latest, start: 'cd v3 && cmd //c start-windows.bat log --no-open' }
+          - { name: macOS (Perl server), os: macos-latest, start: 'bash v3/start-mac.command log --no-browser' }
+          - { name: macOS (Python server), os: macos-latest, start: 'SDR_SERVER=python bash v3/start-mac.command log --no-browser' }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
