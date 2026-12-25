@@ -49,7 +49,7 @@ function bandOf(f, type) {
 /* ---------- state (persisted in localStorage; nothing leaves the browser) ---------- */
 const DEF = {
   f: 100000, mode: 'wfm', dv: 'dstar', fil: 1, lo: 50, hi: 90000, cwW: 500, shift: 0, pitch: 600,
-  vfoA: null, vfoB: null, act: 'A', memMode: false, memIdx: -1, mch: false, lock: false, ts: 100, tsAuto: true,
+  vfoA: null, vfoB: null, act: 'A', memMode: false, memIdx: -1, mch: false, lock: false, ts: 100, tsAuto: true, fine: false,
   vol: -6, mute: false, rf: 1, sql: false, sqlDb: 8, notch: false, notchHz: 1000, bc: false, nr: false, nrLevel: 0.5, nb: 0,
   agc: 'M', deemph: 50, stereo: 'B', dialB: 'sql', dialC: 0,
   sc: { span: 200, center: true, start: 99900 }, scView: 'both', expand: false, page: 0, ref: -20, refAuto: true, range: 70, avg: 2,
@@ -514,11 +514,29 @@ function setMode(m, fil) {
   applyFilter(); pushParams();
   if (m === 'dv' && SRC === RTL) toast('DV-decodering is alleen beschikbaar in de simulatie');
 }
-function tuneBy(n) {
+/* n steps up or down. From a frequency between two steps the first step goes to the nearest one in that
+ * direction, so no channel is skipped. Steps below 1 kHz keep the offset. */
+function tuneBy(n, ts = S.ts) {
   if (S.mch) { memStep(n > 0 ? 1 : -1); return; }
-  const ts = S.ts; let f = S.f + n * ts;
-  if (ts >= 1) f = Math.round(f / ts) * ts;
-  setFreq(f);
+  const x = S.f / ts;
+  setFreq(ts >= 1 ? ((n > 0 ? Math.floor(x + 1e-6) : Math.ceil(x - 1e-6)) + n) * ts : S.f + n * ts);
+}
+/* step of the main dial: the tuning step TS, or a tenth of it in the fine position (FIJN) */
+function dialTs() { return S.fine ? Math.max(0.001, Math.round(S.ts * 100) / 1000) : S.ts; }
+/* Wheel events to steps: returns a function that gives -1, 0 or 1 for each event (up = 1). A mouse wheel sends one
+ * event per notch, a trackpad or Magic Mouse sends a stream of small ones, also while it coasts. An event on its own
+ * is one step; within a stream every 40 px is one step. With shift held a Mac reports the wheel as horizontal. */
+function wheelSteps() {
+  const PX = 40, ALONE_MS = 50, PAUSE_MS = 200, MIN_PX = 4;      // 4 px = the slowest mouse notch on a Mac
+  let acc = 0, last = -1e9;
+  return e => {
+    const d = -(e.deltaY || (e.shiftKey ? e.deltaX : 0)) * (e.deltaMode ? PX : 1); if (!d) return 0;
+    const gap = e.timeStamp - last; last = e.timeStamp;
+    if (gap > PAUSE_MS || acc * d < 0) acc = 0;
+    if (gap >= ALONE_MS && Math.abs(d) >= MIN_PX) { acc = 0; return Math.sign(d); }
+    acc += d; if (Math.abs(acc) < PX) return 0;
+    const s = Math.sign(acc); acc = s * Math.min(Math.abs(acc) - PX, PX - 1); return s;      // at most one step per event
+  };
 }
 function freqstep(st) {
   const steps = STEPS[S.mode] || [0.1, 1, 5];
