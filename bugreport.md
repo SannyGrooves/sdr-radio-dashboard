@@ -134,6 +134,22 @@ the dongle, or missing USB permission.
 every pull request. It checks the launcher, the server, reception in the USB thread, no sound gaps while the page
 freezes 150 ms every second, the fallback, and the automatic reconnect. All three systems pass.
 
+## Update: "RTL-SDR is bezet" and no sound after the update
+
+**23. "Unable to claim interface": the dongle was still held**
+Only one tab or program can hold the dongle. The installer opens a new tab, but an older console tab that was still
+open kept it. The same error is possible when a page has just been closed or reloaded and the browser has not let go
+yet. The console tried once and gave up. Reproduced with the simulated dongle and two tabs; which program held the
+real dongle on your Mac is not known.
+*Fix:* a tab that connects asks other console tabs to let go; if the dongle is still held, it retries for about 3 s
+and then once more through the main thread. Background tabs no longer grab a re-plugged dongle. The error text now
+starts with the most likely cause, and `sdr-console doctor` on macOS shows which program holds the dongle.
+Tabs running a version from before this fix do not listen yet: close those once by hand.
+
+**24. No sound after an automatic connection**
+Browsers only allow sound after a click, and an automatic connection has none. The screen only said "Druk op POWER".
+*Fix:* the first click anywhere starts the sound, and a message says so.
+
 ## Still open
 
 - **No test with a real dongle** on any system. The simulated one cannot show USB driver problems, such as Zadig on

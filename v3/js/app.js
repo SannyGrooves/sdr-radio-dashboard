@@ -321,9 +321,13 @@ function connectRtl(fromPower) {
   if (fromPower) toast('Kies je RTL-SDR (of annuleer voor de simulatie)');
   p.then(dev => openRtl(dev), e => handleRtlErr(e, 'request'));
 }
+/* one tab at a time can use the dongle: the tab that connects asks the others to let go */
+const TABS = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('sdr-console-usb');
+if (TABS) TABS.onmessage = e => { if (e.data === 'take' && SRC === RTL) RTL.lost('taken'); };
 async function openRtl(dev, auto) {
   if (rtlBusy || SRC === RTL) return false;
   rtlBusy = true; S.dirtyUI = true;
+  if (TABS) TABS.postMessage('take');
   const name = ((dev.manufacturerName || '') + ' ' + (dev.productName || '')).trim() || 'RTL2832U';
   cardStatus((auto ? 'Automatisch opnieuw verbinden met ' : 'Verbinden met ') + name + ' …');
   Object.assign(RTL, { rate: S.rtlRate, gain: S.rtlGain, ppm: S.rtlPpm, biasTee: S.rtlBias, direct: S.rtlDirect, offsetTune: S.rtlOffset, inflight: S.rtlInflight });
@@ -338,7 +342,9 @@ async function openRtl(dev, auto) {
   $('#lostBar').hidden = true;
   cardStatus(''); cardError(null); $('#ccErr').dataset.kind = '';
   cardClose();
-  toast('RTL-SDR verbonden · ' + RTL.tunerName + ' · ' + fmtRate(RTL.rate), 3500);
+  // connected without a click: browsers only allow sound after one, so the first click anywhere starts it
+  if (auto && !S.power) window.addEventListener('click', () => { if (!S.power && SRC === RTL) audioStart(); }, { once: true });
+  toast('RTL-SDR verbonden · ' + RTL.tunerName + ' · ' + fmtRate(RTL.rate) + (S.power ? '' : ' · klik ergens voor geluid'), S.power ? 3500 : 8000);
   return true;
 }
 function switchSource(src) {
@@ -359,11 +365,11 @@ function useSim(user) {
 RTL.on('lost', reason => {
   if (SRC !== RTL) return;
   switchSource(SIM);
-  const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven' }[reason] || 'losgekoppeld';
+  const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven', taken: 'wordt nu in een ander tabblad gebruikt' }[reason] || 'losgekoppeld';
   $('#lostMsg').textContent = 'RTL-SDR ' + why + ' — simulatie actief';
   $('#lostBar').hidden = false;
   toast('RTL-SDR ' + why + ' — simulatie actief', 6000);
-  if (reason !== 'unplug') autoReconnect();
+  if (reason !== 'unplug' && reason !== 'taken') autoReconnect();
 });
 /* a USB hiccup (not a pulled plug): try once by itself; if it fails again within a minute the button remains */
 let lastAuto = -Infinity;
@@ -406,7 +412,7 @@ function initUsb() {
   if (RtlSource.unsupportedReason()) return;
   navigator.usb.addEventListener('connect', e => {
     if (!isRtlDevice(e.device)) return;
-    if (S.srcPref === 'rtl' && SRC === SIM && !rtlBusy) { toast('RTL-SDR aangesloten — verbinden …'); setTimeout(() => openRtl(e.device, true), 400); }
+    if (S.srcPref === 'rtl' && SRC === SIM && !rtlBusy && !document.hidden) { toast('RTL-SDR aangesloten — verbinden …'); setTimeout(() => openRtl(e.device, true), 400); }
   });
   navigator.usb.addEventListener('disconnect', e => { if (RTL.dev && e.device === RTL.dev) RTL.lost('unplug'); });
   if (S.srcPref === 'rtl') {                 // earlier visit: reconnect without a prompt
@@ -617,7 +623,7 @@ function syncChrome() {
   const st = M.rtlStats, inf = $('#wideInfo');
   const parts = [rtl ? 'RTL-SDR ' + (RTL.info().name || '') + ' · tuner ' + RTL.tunerName : 'Simulatie', fmtRate(SRC.rate) + (M.rateMeas ? ' (gemeten ' + fmtRate(M.rateMeas) + ')' : ''),
     'midden ' + (SRC.center / 1e6).toFixed(3).replace('.', ',') + ' MHz'];
-  if (rtl) parts.push('gain ' + (S.rtlGain == null ? 'AUTO' : S.rtlGain.toFixed(1) + ' dB'), 'PPM ' + S.rtlPpm, 'overstuurd ' + (M.ovf * 100).toFixed(2).replace('.', ',') + ' %' + (st ? ' · stalls ' + st.stalls + ' · overgeslagen ' + st.dropped : ''));
+  if (rtl) parts.push('gain ' + (S.rtlGain == null ? 'AUTO' : S.rtlGain.toFixed(1) + ' dB'), 'PPM ' + S.rtlPpm, 'overstuurd ' + (M.ovf * 100).toFixed(2).replace('.', ',') + ' %' + (RTL.mode === 'main' ? ' · USB via hoofdthread' : '') + (st ? ' · stalls ' + st.stalls + ' · overgeslagen ' + st.dropped : ''));
   if (!SRC.inRange(fHz)) parts.push((S.f / 1000).toFixed(3) + ' MHz buiten bereik');
   setText(inf, parts.join(' · '));
 }

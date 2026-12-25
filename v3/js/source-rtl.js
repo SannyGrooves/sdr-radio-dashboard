@@ -14,6 +14,7 @@ const RTL_GAINS = [0.0, 0.9, 1.4, 2.7, 3.7, 7.7, 8.7, 12.5, 14.4, 15.7, 16.6, 19
 const RTL_RATES = [250000, 1024000, 1400000, 1800000, 1920000, 2048000, 2400000, 2560000, 2880000, 3200000];
 const RTL_RATE_WARN = 2400000;
 const RTL_RATE_SAFE = 1024000;
+const RTL_CLAIM_WAIT = [400, 800, 1500];     // ms between attempts while the dongle is still held
 const RTL_MAX_QUEUE = 8;      // blocks of 32 ms waiting for the DSP
 function rtlRateValid(r) { return (r > 225000 && r <= 300000) || (r > 900000 && r <= 3200000); }
 
@@ -21,6 +22,9 @@ class UsbTimeout extends Error { constructor(what, ms) { super(what + ': geen an
 function withTimeout(p, ms, what) {
   let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new UsbTimeout(what, ms)), ms); })]).finally(() => clearTimeout(t));
 }
+
+/* somebody else (or a page that is just closing) holds the USB interface */
+function isClaimError(e) { return /claim/i.test(String(e && e.message) + ' ' + String(e && e.cause && (e.cause.message || e.cause))); }
 
 class RtlSource extends Emitter {
   constructor() {
@@ -54,17 +58,27 @@ class RtlSource extends Emitter {
   }
   bufBytes() { return Math.max(16384, Math.round(this.rate * 2 * 0.032 / 512) * 512); }
 
-  async open(device) {
+  async open(device, waits = RTL_CLAIM_WAIT) {
     let stage = 'open';
     this.dev = device; this.state = 'opening'; this.emit('status', 'opening');
     try {
-      if (!device.opened) await withTimeout(device.open(), 5000, 'open()');
-      stage = 'config';
-      if (!device.configuration) await withTimeout(device.selectConfiguration(1), 3000, 'selectConfiguration()');
-      stage = 'lib';
-      if (!this.lib) this.lib = await import('./vendor/webrtlsdr.js');
-      stage = 'claim';
-      this.rtl = await withTimeout(this.lib.RTL2832U.open(device), 10000, 'RTL2832U.open()');
+      for (let n = 0; !this.rtl; n++) {
+        stage = 'open';
+        if (!device.opened) await withTimeout(device.open(), 5000, 'open()');
+        stage = 'config';
+        if (!device.configuration) await withTimeout(device.selectConfiguration(1), 3000, 'selectConfiguration()');
+        else if (n > 1) await withTimeout(device.selectConfiguration(1), 3000, 'selectConfiguration()').catch(e => console.warn('selectConfiguration', e));
+        stage = 'lib';
+        if (!this.lib) this.lib = await import('./vendor/webrtlsdr.js');
+        stage = 'claim';
+        try { this.rtl = await withTimeout(this.lib.RTL2832U.open(device), 10000, 'RTL2832U.open()'); }
+        catch (e) {      // a reloaded or closing tab needs a moment to let go of the dongle: start again with a fresh handle
+          if (!isClaimError(e) || n >= waits.length) throw e;
+          console.warn('RTL-SDR bezet, nieuwe poging over ' + waits[n] + ' ms');
+          await withTimeout(device.close(), 2000, 'device.close').catch(() => {});
+          await new Promise(r => setTimeout(r, waits[n]));
+        }
+      }
       stage = 'tuner';
       const t = this.rtl.tuner;
       this.v4 = !!(t && t.isRtlSdrBlogV4);
@@ -263,7 +277,13 @@ class RtlUsb extends RtlSource {
     if (!this.wPort) { const p = this.newPort(); this.wPort = true; await this.call('port', [p], [p]); }
     const { rate, center, want, gain, ppm, biasTee, direct, offsetTune, inflight } = this;
     try { await this.call('open', [{ rate, center, want, gain, ppm, biasTee, direct, offsetTune, inflight }]); }
-    catch (e) { this.state = 'idle'; this.dev = null; throw e; }
+    catch (e) {
+      this.state = 'idle'; this.dev = null;
+      if (!isClaimError(e)) throw e;
+      console.warn('USB-worker kan de dongle niet claimen: laatste poging op de hoofdthread', e);
+      this.mode = 'main'; if (!this.port) this.setPort(this.newPort());
+      return super.open(device, []);
+    }
     if (this.want !== this.center) this.tune(this.want == null ? this.center : this.want);
   }
   async close(quiet) {
@@ -327,8 +347,9 @@ function rtlErrorInfo(e, stage) {
   if (accessDenied || stage === 'open' || stage === 'claim') {
     // "Unable to claim interface" (NetworkError) mostly means: something else holds the dongle
     const busy = /claim interface|another application|in use|busy/i.test(all);
-    const other = 'Elk systeem: een ander programma (SDR#, SDR++, HDSDR, rtl_tcp, dump1090) of een ander tabblad met deze console gebruikt de dongle. Sluit dat en probeer opnieuw.';
-    if (busy) steps.push(other);
+    const other = 'Sluit eerst alle andere tabbladen en vensters met deze console (ook van een oudere versie) en andere SDR-programma\'s (SDR#, SDR++, HDSDR, rtl_tcp, dump1090).';
+    const again = 'Helpt dat niet: sluit de browser helemaal af' + (plat === 'mac' ? ' (Cmd+Q)' : '') + ', haal de dongle er 10 seconden uit, steek hem terug en open de console in één tabblad.';
+    if (busy) steps.push(other, again);
     if (plat === 'windows') {
       steps.push('Windows: de WinUSB-driver is (nog) niet geïnstalleerd. Download Zadig (zadig.akeo.ie) en start het.');
       steps.push('Zadig: menu Options → List All Devices aanvinken.');
@@ -344,7 +365,7 @@ function rtlErrorInfo(e, stage) {
       steps.push('Bevestig de systeemmelding "Toestaan dat Chrome toegang heeft tot dit USB-apparaat?". Verscheen die niet: dongle opnieuw insteken.');
       steps.push('Sluit andere SDR-apps (zoals de RTL-SDR-driver-app) die de dongle vasthouden.');
     } else if (plat === 'mac') {
-      steps.push('macOS: er is geen driver nodig; controleer dat geen ander programma (SDR++, GQRX, CubicSDR, rtl_tcp) de dongle gebruikt.');
+      steps.push('macOS: er is geen driver nodig; typ in Terminal sdr-console doctor om te zien welk programma de dongle vasthoudt.');
       steps.push('Mac met Apple-chip (macOS Sequoia/Sonoma/Ventura): kreeg je de melding "Accessoire toestaan om verbinding te maken?" en koos je Sta niet toe? Steek de dongle opnieuw in en kies Sta toe, of zet dit in Systeeminstellingen → Privacy en beveiliging → Accessoires toestaan om verbinding te maken.');
       steps.push('Gebruik bij een USB-C-Mac een gewone USB-C-naar-USB-A-adapter; een passieve hub zonder voeding kan de dongle te weinig stroom geven.');
     }
