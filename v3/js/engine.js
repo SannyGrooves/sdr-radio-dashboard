@@ -117,6 +117,7 @@ class Resampler {
   setRates(fin, fout) {
     if (fin === this.fin && fout === this.fout) return;
     this.fin = fin; this.fout = fout; this.step = fin / fout;
+    this.reset();            // the samples kept so far have the old rate, and too few of them for a longer kernel
     const cut = Math.min(1, fout / fin) * 0.92, Z = 8, half = Math.ceil(Z / cut), T = 2 * half, P = this.P;
     if (this.K && half === this.half && Math.abs(cut - this.cut) < 1e-9) return;
     this.cut = cut; this.half = half; this.T = T;

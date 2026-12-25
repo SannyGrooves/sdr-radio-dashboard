@@ -27,8 +27,8 @@ function pump() {
 self.onmessage = e => {
   const m = e.data;
   switch (m.type) {
+    case 'port': { const p = port = m.port; queued = 0; p.onmessage = () => { if (p === port) queued--; }; break; }
     case 'init':
-      port = m.port; port.onmessage = () => { queued--; };
       eng = new SimEngine(buildScene(), Date.now() / 1000);
       eng.configure(m.rate || 1024000, m.center || 100e6);
       eng.focus = m.focus || eng.center;

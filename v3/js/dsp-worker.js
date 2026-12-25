@@ -65,6 +65,12 @@ class Channel {
     this.hp.set('hp', m === 'fm' || m === 'dv' ? 250 : 60, 0.707, OUT_RATE);
     this.notchF.set('notch', P.notchHz, 10, OUT_RATE);
   }
+  /* start again with clean filters */
+  repair() {
+    console.warn('DSP: ongeldig geluid, filters opnieuw gestart (' + this.key + ')');
+    this.res = new Resampler(); this.lmsNR = new Lms(48, 2); this.lmsBC = new Lms(32, 24); this.notchF = new Biquad(); this.hp = new Biquad(); this.lp1 = new Biquad(); this.lp2 = new Biquad();
+    this.env = 1e-4; this.gain = 1; this.hangN = 0; this.sqG = this.vg = this.de = this.dcA = this.prevI = this.ph = 0; this.prevR = 1; this.nbAvg = 1e-12; this.fs = 0; this.key = '';
+  }
   /* NCO frequency for the current mode (Hz, relative to RF) */
   ncoHz() { return P.mode === 'cw' ? P.f - P.pitch : P.mode === 'cwr' ? P.f + P.pitch : P.f; }
   process(re, im, n, center, rate, src, scratch) {
@@ -164,6 +170,9 @@ class Channel {
       x[i] = Math.tanh(y * 1.2) * 0.9;
     }
     this.env = env; this.gain = g;
+    // one invalid number would stay in the filters forever: silence until a reload
+    let sum = env; for (let i = 0; i < n; i++) sum += x[i];
+    if (!Number.isFinite(sum)) { x.fill(0, 0, n); this.repair(); }
     return n;
   }
   /* DV is not decoded from the IQ: in SIM the worker knows which fictional DV station is on the channel
@@ -323,6 +332,7 @@ function handle(m) {
     case 'iq': if ((m.src || 'sim') !== activeSrc) break; try { onIQ(m); } catch (err) { console.error('dsp', err); self.postMessage({ type: 'error', msg: String(err && err.message || err) }); } break;
     case 'params': Object.assign(P, m.p); CH.notchF.set('notch', P.notchHz, 10, OUT_RATE); break;
     case 'iqPort': m.port.onmessage = ev => { handle(ev.data); m.port.postMessage({ ack: 1 }); }; break;   // IQ from sim-worker.js or usb-worker.js
+    case 'ping': self.postMessage({ type: 'pong' }); break;
     case 'visible': visible = m.on; break;
     case 'audioPort': audioPort = m.port; OUT_RATE = m.rate; CH.key = ''; CH.res = new Resampler(); SCR = null;
       audioPort.onmessage = ev => { if (ev.data && ev.data.fill != null) rateTrim(ev.data); }; break;

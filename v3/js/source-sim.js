@@ -28,9 +28,8 @@ class SimSource extends Emitter {
     this.kind = 'sim'; this.label = 'SIM';
     this.rate = (opts && opts.rate) || 1024000; this.center = (opts && opts.center) || 100e6; this.pending = null;
     this.worker = new Worker('js/sim-worker.js');
-    const ch = new MessageChannel();
-    dspWorker.postMessage({ type: 'iqPort', port: ch.port1 }, [ch.port1]);
-    this.worker.postMessage({ type: 'init', port: ch.port2, rate: this.rate, center: this.center }, [ch.port2]);
+    this.attach(dspWorker);
+    this.worker.postMessage({ type: 'init', rate: this.rate, center: this.center });
     this.worker.onmessage = e => {
       const m = e.data;
       if (m.type === 'tuned') { this.center = m.center; if (this.pending === m.center) this.pending = null; this.emit('tuned', m.center); }
@@ -39,6 +38,12 @@ class SimSource extends Emitter {
     };
     this.worker.onerror = e => { console.error('SIM worker', e); this.emit('error', e); };
     this.running = false;
+  }
+  /* a new link to the DSP worker (also after that worker was replaced) */
+  attach(dspWorker) {
+    const ch = new MessageChannel();
+    dspWorker.postMessage({ type: 'iqPort', port: ch.port1 }, [ch.port1]);
+    this.worker.postMessage({ type: 'port', port: ch.port2 }, [ch.port2]);
   }
   start() { if (!this.running) { this.running = true; this.worker.postMessage({ type: 'start' }); } return Promise.resolve(); }
   stop() { if (this.running) { this.running = false; this.worker.postMessage({ type: 'stop' }); } return Promise.resolve(); }

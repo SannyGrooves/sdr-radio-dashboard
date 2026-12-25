@@ -12,11 +12,15 @@ function soundProblem() {
   if (!S.power) return { id: 'off', pill: 'geluid uit', bar: rtl && !A.stopped, fix: 'Geluid aanzetten',
     text: rtl && !A.stopped ? 'De RTL-SDR is verbonden, maar het geluid staat nog uit: browsers staan geluid pas toe na een klik.' : 'Het geluid staat uit (POWER).' };
   if (!A.ctx || A.ctx.state !== 'running') return { id: 'blocked', pill: 'geluid geblokkeerd', bar: true, fix: 'Geluid aanzetten', text: 'De browser houdt het geluid tegen.' };
+  if (DSP.stale(1500)) return { id: 'dsp', pill: 'verwerking staat stil', bar: true,
+    text: DSP.tries >= DSP_TRIES ? 'De signaalverwerking van de console start niet. Herlaad de pagina.' : (rtl ? 'De RTL-SDR levert samples, maar de' : 'De') + ' signaalverwerking van de console staat stil. Die wordt vanzelf opnieuw gestart.' };
   if (now - M.at > 1500) return { id: 'nodata', pill: 'geen signaal', bar: true,
     text: rtl ? 'De RTL-SDR is verbonden, maar er komen geen samples binnen. Steek de dongle opnieuw in.' : 'De signaalverwerking staat stil. Herlaad de pagina.' };
   if (S.oor) return { id: 'range', pill: 'buiten bereik', text: fmtFreq(S.f) + ' MHz valt buiten het bereik van deze bron. Kies een andere band, bijvoorbeeld FM.' };
   if (S.mute) return { id: 'mute', pill: 'gedempt', fix: 'Dempen uitzetten', text: 'Het geluid is gedempt (DIAL A of toets m).' };
   if (S.vol <= -36) return { id: 'vol', pill: 'volume laag', fix: 'Volume herstellen', text: 'Het volume staat bijna dicht (' + S.vol + ' dB).' };
+  if (rtl && S.f >= 87500 && S.f <= 108000 && S.mode !== 'wfm') return { id: 'mode', pill: 'verkeerde modus', bar: true, fix: 'Naar WFM',
+    text: 'Je luistert in ' + modeText() + ' op de FM-omroepband. FM-zenders hoor je alleen goed in WFM.' };
   if (S.sql && !M.sqlOpen) return { id: 'sql', pill: 'squelch dicht', fix: 'Squelch openen', text: 'De squelch is dicht: er is geen signaal dat sterk genoeg is.' };
   if (SND.quietAt && now - SND.quietAt > 2000) return { id: 'quiet', pill: 'stil', bar: true, text: 'Alles staat aan, maar het geluid dat de console maakt is stil. Kopieer de diagnose en stuur die op.' };
   return null;
@@ -25,6 +29,7 @@ function soundFix(id) {
   if (id === 'mute') S.mute = false;
   else if (id === 'vol') S.vol = DEF.vol;
   else if (id === 'sql') S.sql = false;
+  else if (id === 'mode') setMode('wfm');
   if (!S.power || !A.ctx || A.ctx.state !== 'running') audioStart(); else pushParams();
 }
 /* one second of 440 Hz straight to the speakers: no dongle, DSP, volume or squelch in between */
@@ -42,6 +47,7 @@ function soundReport() {
     'uitkomst: ' + (p ? p.id + ' - ' + p.text : 'geluid verlaat de pagina'),
     'bron: ' + SRC.kind + (rtlBusy ? ' (bezig met verbinden)' : '') + ', voorkeur ' + v(S.srcPref) + ', USB ' + RTL.state + '/' + v(RTL.mode),
     'samplerate: ' + SRC.rate + ', gemeten ' + Math.round(M.rateMeas || 0) + (SRC === RTL && st ? ', stalls ' + st.stalls + ', overgeslagen ' + st.dropped : ''),
+    'verwerking: ' + (DSP.booted ? 'gestart' : 'niet gestart') + ', laatste antwoord ' + Math.round(now - DSP.pong) + ' ms, laatste meting ' + (M.at ? Math.round(now - M.at) + ' ms' : 'nooit') + ', herstarts ' + DSP.restarts + (DSP.failed ? ', fout ' + DSP.failed : '') + (st ? ', wachtrij ' + st.queued : ''),
     'afstemming: ' + S.f + ' kHz ' + S.mode + (S.oor ? ' (buiten bereik)' : '') + ', SNR ' + Math.round(M.snr) + ' dB, gain ' + (S.rtlGain == null ? 'auto' : S.rtlGain),
     'audio: ' + (A.ctx ? A.ctx.state + ', ' + A.ctx.sampleRate + ' Hz, ' + v(A.kind) + ', buffer ' + (M.fill || 0).toFixed(2) + ' s, onderbrekingen ' + M.under : 'niet gestart') + ', piek ' + SND.peak.toFixed(4),
     'instellingen: power ' + S.power + ', dempen ' + S.mute + ', volume ' + S.vol + ' dB, squelch ' + (S.sql ? S.sqlDb + ' dB ' + (M.sqlOpen ? 'open' : 'dicht') : 'uit'),
