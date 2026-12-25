@@ -342,12 +342,12 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre>
   <tr><td>"Tuner niet ondersteund"</td><td>E4000/FC0012/FC0013</td><td>gebruik een R820T/R820T2/R828D-dongle</td></tr>
   <tr><td>"&hellip; geen antwoord na &hellip; ms"</td><td>dongle reageert niet (USB-hub, stroom)</td><td>dongle uitnemen, 3 s wachten, in een andere poort steken</td></tr>
   <tr><td>"RTL-SDR is bezet" (Unable to claim interface)</td><td>een ander tabblad met de console, een oudere versie of een ander SDR-programma houdt de dongle vast</td><td>sluit de andere tabbladen; helpt dat niet, sluit de browser helemaal af (Mac: Cmd+Q) en steek de dongle opnieuw in. Mac: <code>sdr-console doctor</code> toont welk programma hem gebruikt</td></tr>
-  <tr><td>Verbonden, maar geen geluid na het openen</td><td>browsers staan geluid pas toe na een klik; bij automatisch verbinden was er nog geen</td><td>klik ergens op de pagina of op POWER</td></tr>
+  <tr><td>Verbonden, maar geen geluid na het openen</td><td>browsers staan geluid pas toe na een klik; bij automatisch verbinden was er nog geen</td><td>klik ergens op de pagina, op POWER of op <b>Geluid aanzetten</b> in de balk bovenaan</td></tr>
   <tr><td>Label <b>BUF</b>, haperend geluid</td><td>USB levert minder samples dan de samplerate, of de computer is te traag</td><td>lagere samplerate (1,024 MS/s), ander tabblad sluiten, USB-transfers tegelijk op 12. Duurt het 5 seconden, dan schakelt de console zelf terug naar 1,024 MS/s</td></tr>
   <tr><td>Label <b>OVF</b></td><td>8-bits ADC overstuurd door sterke zenders</td><td>gain lager zetten (niet AUTO)</td></tr>
   <tr><td>"RTL-SDR losgekoppeld &mdash; simulatie actief"</td><td>dongle uitgetrokken, geen samples meer (1,5 s) of herhaalde USB-fouten</td><td>steek hem in (verbindt vanzelf) of klik <b>Opnieuw verbinden</b></td></tr>
   <tr><td>"BUITEN BEREIK"</td><td>frequentie buiten het tunerbereik</td><td>direct sampling aanzetten (HF, V3), of een andere frequentie kiezen</td></tr>
-  <tr><td>Geen geluid</td><td>POWER uit, gedempt, volume laag, squelch dicht</td><td>POWER, DIAL A, DIAL B (squelch 0 = open)</td></tr>
+  <tr><td>Geen geluid</td><td>POWER uit, gedempt, volume laag, squelch dicht, buiten bereik, of het geluid van de computer zelf</td><td>klik bovenaan op <b>Geluidscontrole</b>: die noemt de oorzaak. <b>Speel testtoon</b> werkt zonder dongle; hoor je die ook niet, kijk dan naar het volume en het uitvoerapparaat van de computer. <b>Kopieer diagnose</b> zet alles in een tekst die je kunt opsturen</td></tr>
 </table></div>
 <p class="small">Technische details van elke USB-fout staan in de console van de ontwikkelaarshulpmiddelen van de browser (F12).</p>
 

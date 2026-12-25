@@ -49,8 +49,22 @@ await run('rtl', async p => {
   await q.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await q.waitForTimeout(2500);
   const [a, b] = [await p.evaluate(state), await q.evaluate(state)];
   check('a second tab takes over the dongle', a.src === 'sim' && b.src === 'rtl' && b.snr > 10, { first: a.src, second: b });
+  await q.waitForTimeout(500); const w = await q.evaluate(() => ({ hidden: document.querySelector('#sndBar').hidden, text: document.querySelector('#sndMsg').textContent }));
+  check('says that the sound is still off after connecting by itself', !w.hidden && /klik/.test(w.text), w);
   await q.click('h1'); await q.waitForTimeout(2000); const c = await q.evaluate(state);
   check('the first click starts the sound', c.ctx === 'running' && c.fill > 0.05, c);
+});
+await run('rtl', async p => {
+  const id = () => p.evaluate(() => { const x = soundProblem(); return x ? x.id : 'ok'; });
+  const got = {}; await p.waitForTimeout(3000); got.start = await id();
+  for (const [k, on, off] of [['mute', 'S.mute=true', ''], ['vol', 'S.vol=-40', ''], ['sql', 'S.sql=true;S.sqlDb=90', ''], ['range', 'window.f0=S.f;setFreq(5000)', 'setFreq(window.f0)']]) {
+    await p.evaluate(on + ';pushParams()'); await p.waitForTimeout(700); got[k] = await id();
+    await p.evaluate(off || `soundFix('${k}')`); await p.waitForTimeout(700); got[k + '-fixed'] = await id();
+  }
+  check('the sound check names each cause and fixes it', got.start === 'ok' && ['mute', 'vol', 'sql', 'range'].every(k => got[k] === k && got[k + '-fixed'] === 'ok'), got);
+  await p.evaluate(() => { useSim(); audioStop(); }); await p.click('#sndBtn'); await p.click('#sndTest'); await p.waitForTimeout(400);
+  const t = await p.evaluate(() => ({ tone: !!SND.tone, ctx: A.ctx.state, report: soundReport() }));
+  check('test tone and report without the dongle', t.tone && t.ctx === 'running' && /bron: sim/.test(t.report), t);
 });
 await browser.close();
 process.exit(failed ? 1 : 0);

@@ -210,7 +210,7 @@ function audioStart() {
       A.init = buildAudioGraph();
     }
     const r = A.ctx.resume();                     // synchronous part of the user gesture
-    S.power = true; pushParams();
+    S.power = true; A.stopped = false; pushParams();
     return Promise.all([r, A.init]).then(() => true, e => { console.error('audio', e); toast('Audio kon niet starten: ' + e.message, 4000); S.power = false; pushParams(); return false; });
   } catch (e) { console.error(e); toast('Audio kon niet starten: ' + e.message, 4000); S.power = false; return Promise.resolve(false); }
 }
@@ -239,7 +239,7 @@ async function buildAudioGraph() {
   }
   DSP.postMessage({ type: 'audioPort', port: ch.port1, rate: A.ctx.sampleRate }, [ch.port1]);
 }
-function audioStop() { if (A.ctx) A.ctx.suspend().catch(() => {}); S.power = false; pushParams(); }
+function audioStop() { if (A.ctx) A.ctx.suspend().catch(() => {}); S.power = false; A.stopped = true; pushParams(); }
 function togglePower() {
   if (S.power) { audioStop(); toast('POWER uit'); return; }
   audioStart();
@@ -302,6 +302,7 @@ function handleRtlErr(e, stage) {
   const info = rtlErrorInfo(e, stage);
   if (!info) { cardStatus(''); S.dirtyUI = true; return; }            // chooser cancelled: no toast
   console.error('RTL-SDR fout tijdens "' + stage + '":', e);
+  SND.lastErr = stage + ': ' + (e && e.message || e) + (e && e.cause ? ' (' + (e.cause.message || e.cause) + ')' : '');
   cardStatus('');
   cardError(info); cardOpen();
   toast(info.title, 4000);
@@ -616,7 +617,7 @@ function syncChrome() {
   const rtl = SRC === RTL, pill = $('#srcPill');
   setText(pill, rtl ? 'RTL · ' + RTL.tunerName.split(' ')[0] + ' · ' + fmtRate(RTL.rate) : rtlBusy ? 'RTL verbinden …' : 'SIM · ' + fmtRate(SIM.rate));
   pill.className = 'pill ' + (rtl ? 'rtl' : 'sim');
-  const ap = $('#audioPill'); ap.classList.toggle('on', S.power); setText(ap, S.power ? 'geluid aan' : 'geluid uit');
+  syncSound();
   $('#brandDot').classList.toggle('on', S.power);
   const fHz = S.f * 1000;
   $$('#bandChips button').forEach(b => { const B = BANDS[+b.dataset.i]; b.classList.toggle('na', !SRC.inRange(B.f * 1000)); b.classList.toggle('on', S.f >= B.a && S.f <= B.b); });
@@ -738,6 +739,7 @@ function init() {
   $('#ccRtl').addEventListener('click', () => connectRtl());
   $('#ccSim').addEventListener('click', () => { audioStart(); useSim(true); cardClose(); });
   $('#ccClose').addEventListener('click', cardClose);
+  initSound();
   $('#lostRe').addEventListener('click', reconnectRtl);
   $('#lostX').addEventListener('click', () => { $('#lostBar').hidden = true; });
   $('#wideToggle').addEventListener('click', () => { S.wide = !S.wide; $('#widePanel').classList.toggle('off', !S.wide); saveState(); });

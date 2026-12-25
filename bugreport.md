@@ -150,6 +150,16 @@ Tabs running a version from before this fix do not listen yet: close those once 
 Browsers only allow sound after a click, and an automatic connection has none. The screen only said "Druk op POWER".
 *Fix:* the first click anywhere starts the sound, and a message says so.
 
+## Update: still no sound, "Mac driver" suspected
+
+- `sdr-console doctor` on the Mac (macOS 15.8.3, Chrome 159) shows that macOS finds the dongle and that Google Chrome
+  has it open. A driver problem is therefore ruled out. **The cause of the silence is not confirmed yet.**
+- After connecting by itself, the console stayed silent until the first click and said so only in a short message.
+  A bar with **Geluid aanzetten** now stays until the sound is on.
+- New **Geluidscontrole**: names the first thing that stops the sound (off, blocked, no samples, out of range, muted,
+  low volume, squelch, silent output), plays a test tone without the dongle, and copies a report.
+- `doctor` explains what "in use by Google Chrome" means.
+
 ## Still open
 
 - **No test with a real dongle** on any system. The simulated one cannot show USB driver problems, such as Zadig on
