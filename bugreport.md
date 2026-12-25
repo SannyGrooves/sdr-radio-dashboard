@@ -1,4 +1,4 @@
-# Bug report: stuttering sound and slow Chrome (RTL-SDR V3, macOS)
+# Bug report: stuttering sound and slow Chrome (RTL-SDR V3)
 
 Date: 25 December 2026. Code reviewed: `v3/` at commit `880d1d2`. Line numbers refer to that commit.
 
@@ -101,16 +101,45 @@ tuned outside the window (6.6 against 5.6 ms per block). *Fixed.*
 
 **15. Spectrum was still calculated for a hidden tab.** *Fixed.*
 
-## Open, not changed
+## Update: macOS, Windows and Linux
 
-- **USB command timeouts** (`js/source-rtl.js:45`): a timed-out command is not cancelled, so a late one could
-  mix with the next. This needs a dongle that hangs halfway to test.
-- **After a watchdog or USB failure** you must click "Opnieuw verbinden"; only re-plugging reconnects by itself.
-- **The port can change** (first free port from 8765). Settings and USB permission belong to one address,
+Fixes 1-15 are in the browser code, so they apply to every system. These points depended on the system or were
+still open, and are now fixed too:
+
+**16. Windows: the server could send JavaScript with the wrong file type**
+The README told Windows and Linux users to run `python -m http.server`. On Windows that takes file types from the
+registry, where other programs sometimes set `.js` to plain text. The browser then refuses the USB driver and the
+AudioWorklet; without the AudioWorklet, sound falls back to the busy main thread.
+*Fix:* the console's own `tools/sdr-server.py` always sends the right types.
+
+**17. Windows and Linux: old and new files could mix after an update**
+`http.server` gives no caching rules, so a browser may keep old scripts. *Fix:* the new server makes the browser
+check for new files on every load. The macOS Perl server already did this; its Python fallback now does too.
+
+**18. No simple start on Windows and Linux**
+*Fix:* `start-windows.bat` (double-click) and `start-linux.sh`. The Linux one also reports a TV driver that holds
+the dongle, or missing USB permission.
+
+**19. No automatic reconnect after a USB failure**
+*Fix:* the console tries once by itself after 1.5 s. If it fails again within a minute, the button remains.
+
+**20. A timed-out USB command could mix with the next one** (`js/source-rtl.js:45`)
+*Fix:* the next command waits up to 4 s for the late one to finish.
+
+**21. `sdr-console stop` could stop another program** (`tools/sdr-console.sh:149`)
+*Fix:* it only recognises the web servers it can start itself.
+
+**22. No automated tests**
+*Fix:* `test/smoke.mjs` runs the real console in Chrome with the simulated dongle, on macOS, Windows and Linux, for
+every pull request. It checks the launcher, the server, reception in the USB thread, no sound gaps while the page
+freezes 150 ms every second, the fallback, and the automatic reconnect. All three systems pass.
+
+## Still open
+
+- **No test with a real dongle** on any system. The simulated one cannot show USB driver problems, such as Zadig on
+  Windows or udev rules on Linux.
+- **The port can change** if 8765 is taken by another program. Settings and USB permission belong to one address,
   so on another port they seem lost.
-- **`sdr-console stop`** recognises its server by words such as "perl" or "python" (`tools/sdr-console.sh:149`).
-  With an old PID file it could, rarely, stop another program.
-- **No automated tests** in the repo.
 
 ## Also checked, still working
 
@@ -118,13 +147,14 @@ Stall, babble, unplug and re-plug, hang, no access, busy, cancelled, unknown tun
 tuning, sample rate, gain and PPM changes, switching to simulation and back, and the main-thread fallback.
 With the unrealistic case of a USB error every 12 to 40 reads, sound still has gaps, but the connection stays up.
 
-## How to test on your Mac
+## How to test
 
-1. Get the new version and run `bash install-mac.sh` again: the copy in `~/Applications/SDR-Console` does not
-   update by itself.
-2. Close all old console tabs, open the console and connect the V3.
-3. Listen to a strong FM station for 5 minutes and tune around.
-4. Look at the line above the IQ panel: "gemeten" should stay close to the chosen rate, and "overgeslagen"
+1. Get the new version and close all old console tabs.
+   - **macOS:** run `bash install-mac.sh` again; the copy in `~/Applications/SDR-Console` does not update by itself.
+   - **Windows:** double-click `start-windows.bat` (Python 3.7+; the dongle needs the WinUSB driver, see README).
+   - **Linux:** `sh start-linux.sh`
+2. Connect the V3, listen to a strong FM station for 5 minutes and tune around.
+3. Look at the line above the IQ panel: "gemeten" should stay close to the chosen rate, and "overgeslagen"
    should not keep rising. A few skipped blocks right after connecting are normal.
-5. If it still stutters, choose 1.024 MS/s (MENU > Samplerate RTL), and note the "gemeten", "stalls" and
-   "overgeslagen" values, your Mac model and Chrome version.
+4. If it still stutters, choose 1.024 MS/s (MENU > Samplerate RTL), and note the "gemeten", "stalls" and
+   "overgeslagen" values, your computer model and Chrome version.
