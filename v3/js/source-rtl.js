@@ -104,7 +104,7 @@ class RtlSource extends Emitter {
     }
   }
   /* IQ blocks go to the DSP worker over this port; every block is acknowledged when it is processed */
-  setPort(port) { this.port = port; this.queued = 0; port.onmessage = e => { if (e.data && e.data.ack) this.queued = Math.max(0, this.queued - 1); }; }
+  setPort(port) { this.port = port; this.queued = 0; port.onmessage = e => { if (port === this.port && e.data && e.data.ack) this.queued = Math.max(0, this.queued - 1); }; }
   deliver(buf) {
     if (!this.port) return;
     if (this.queued >= RTL_MAX_QUEUE) { this.stats.dropped++; return; }   // the DSP is behind: drop, never pile up memory and delay
@@ -286,6 +286,11 @@ class RtlUsb extends RtlSource {
       return super.open(device, []);
     }
     if (this.want !== this.center) this.tune(this.want == null ? this.center : this.want);
+  }
+  /* the DSP worker was replaced: give both possible readers a new link */
+  reattach() {
+    if (this.wPort) { const p = this.newPort(); this.call('port', [p], [p]).catch(e => console.warn('USB worker port', e)); }
+    if (this.port) this.setPort(this.newPort());
   }
   async close(quiet) {
     if (!this.remote) return super.close(quiet);

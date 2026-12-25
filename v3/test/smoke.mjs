@@ -104,5 +104,21 @@ await run('rtl,stall:40', async p => {
   await p.reload(); await p.waitForTimeout(500); check('a reload is logged', mine().some(l => l.includes('gesloten of herladen')), '');
 });
 await post({ 'X-SDR-Log': '1' }); check('no control codes in the log', existsSync(logFile) && /smoke\[31m\n/.test(readFileSync(logFile, 'utf8')), '');
+await run('rtl', async p => {
+  await p.waitForTimeout(2500);
+  await p.evaluate(() => DSP.w.terminate()); await p.waitForTimeout(2600);
+  const during = await p.evaluate(() => soundProblem()?.id);
+  await p.waitForTimeout(6500); const s = await p.evaluate(state), id = await p.evaluate(() => soundProblem()?.id || 'ok');
+  check('restarts signal processing that stopped, sound comes back', during === 'dsp' && id === 'ok' && s.src === 'rtl' && s.snr > 10 && s.fill > 0.05 && s.rate === 2048000, { during, id, ...s });
+  await p.evaluate(() => { setMode('am'); }); await p.waitForTimeout(600); const m = await p.evaluate(() => soundProblem()?.id);
+  await p.evaluate(() => soundFix('mode')); await p.waitForTimeout(600);
+  check('points out AM on the FM broadcast band', m === 'mode' && await p.evaluate(() => S.mode === 'wfm' && !soundProblem()), m);
+});
+{ // the worker file cannot be loaded at first (server restarting)
+  const page = await (await browser.newContext()).newPage(); let n = 0;
+  await page.route('**/dsp-worker.js', r => ++n <= 2 ? r.abort() : r.continue());
+  await page.goto(url + '?mock=rtl'); await page.click('#ccRtl'); await page.waitForFunction(() => SRC === RTL, null, { timeout: 20000 }); await page.waitForTimeout(8000);
+  const s = await page.evaluate(state); check('recovers when signal processing could not start', s.snr > 10 && s.fill > 0.05, { ...s, loads: n }); await page.context().close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

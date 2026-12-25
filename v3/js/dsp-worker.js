@@ -323,6 +323,7 @@ function handle(m) {
     case 'iq': if ((m.src || 'sim') !== activeSrc) break; try { onIQ(m); } catch (err) { console.error('dsp', err); self.postMessage({ type: 'error', msg: String(err && err.message || err) }); } break;
     case 'params': Object.assign(P, m.p); CH.notchF.set('notch', P.notchHz, 10, OUT_RATE); break;
     case 'iqPort': m.port.onmessage = ev => { handle(ev.data); m.port.postMessage({ ack: 1 }); }; break;   // IQ from sim-worker.js or usb-worker.js
+    case 'ping': self.postMessage({ type: 'pong' }); break;
     case 'visible': visible = m.on; break;
     case 'audioPort': audioPort = m.port; OUT_RATE = m.rate; CH.key = ''; CH.res = new Resampler(); SCR = null;
       audioPort.onmessage = ev => { if (ev.data && ev.data.fill != null) rateTrim(ev.data); }; break;

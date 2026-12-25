@@ -74,7 +74,7 @@ function saveState() { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
 
 const SCENE = buildScene();
 const M = { specMed: -120, wideMed: -120, raw: -140, dbm: -140, peak: -140, peakT: 0, snr: 0, noise: -140, sqlOpen: false, ovf: 0, buf: false, bufT: 0, under: 0, fill: 0, dvLock: 0, at: 0, rateMeas: 0 };
-const A = { ctx: null, node: null, an: null, fbuf: null, tbuf: null, kind: '', init: null, flush: null };
+const A = { ctx: null, node: null, an: null, fbuf: null, tbuf: null, kind: '', init: null, flush: null, link: null };
 
 /* ---------- passband helpers ---------- */
 function cwUpdate() { S.lo = S.pitch + S.shift - S.cwW / 2; S.hi = S.pitch + S.shift + S.cwW / 2; }
@@ -116,7 +116,42 @@ function setFilterScale(fac) {
 /* ===========================================================================
  * SIGNAL SOURCES + DSP
  * ========================================================================= */
-const DSP = new Worker('js/dsp-worker.js');
+/* the DSP worker behind a fixed handle: when it does not answer (never started, crashed or hung) it is replaced
+ * by a new one, and every link to it (both sources, audio, settings) is made again */
+const DSP_DEAD_MS = 4000, DSP_TRIES = 6;
+const DSP = {
+  w: null, born: 0, pong: 0, booted: false, tries: 0, restarts: 0, okSince: 0, tick: 0, failed: '',
+  postMessage(m, tr) { this.w.postMessage(m, tr || []); },
+  spawn() {
+    const w = this.w = new Worker('js/dsp-worker.js'); this.born = this.pong = performance.now(); this.booted = false; this.failed = '';
+    w.onmessage = e => { if (w === this.w) onDsp(e); };
+    w.onerror = e => { if (w !== this.w) return; this.failed = e.message || 'laden mislukt'; console.error('DSP worker', this.failed); };
+  },
+  /* samples come in but nothing comes out? */
+  stale(ms) {
+    const now = performance.now(), st = M.rtlStats;
+    return now - this.pong > ms || (now - Math.max(M.at, this.born, this.srcAt) > ms && (SRC === SIM || !!(st && st.rate > 0 && now - st.at < 2500)));
+  },
+  srcAt: 0,      // last change of source
+  watch() {
+    const now = performance.now(), late = now - this.tick; this.tick = now;
+    if (late > 3000) { this.pong = this.srcAt = now; }                 // the page itself was asleep: start counting again
+    this.postMessage({ type: 'ping' });
+    const dead = this.booted ? !!this.failed || this.stale(DSP_DEAD_MS) : !!this.failed && now - this.born > 1000 || now - this.born > 2 * DSP_DEAD_MS;
+    if (!dead) { if (!this.stale(1500) && this.booted) { this.okSince = this.okSince || now; if (now - this.okSince > 30000) this.tries = 0; } else this.okSince = 0; return; }
+    this.okSince = 0;
+    if (this.tries >= DSP_TRIES) return;
+    this.tries++; this.restarts++;
+    console.warn('DSP: opnieuw starten (' + (this.failed || (this.booted ? 'geen antwoord' : 'niet gestart')) + '), poging ' + this.tries);
+    this.w.terminate(); this.spawn();
+    SIM.attach(this); RTL.reattach(); if (A.link) A.link();
+    this.postMessage({ type: 'visible', on: !document.hidden });
+    this.postMessage({ type: 'reset', src: SRC.kind });
+    flushParams();
+    if (this.tries === DSP_TRIES) toast('De signaalverwerking start niet: herlaad de pagina', 8000);
+  }
+};
+DSP.spawn();
 const SIM = new SimSource(DSP, { rate: S.simRate, center: S.f * 1000 });
 const RTL = new RtlUsb(() => { const ch = new MessageChannel(); DSP.postMessage({ type: 'iqPort', port: ch.port1 }, [ch.port1]); return ch.port2; });
 let SRC = SIM, rtlBusy = false;
@@ -171,9 +206,11 @@ function flushParams() {
 let specNew = false, lastRow = 0, dspErrT = 0;
 const ROW_MS = { slow: 110, med: 55, fast: 28 };
 let WS = null, LUT = null, lutKey = '';
-DSP.onmessage = e => {
+function onDsp(e) {
   const m = e.data;
   switch (m.type) {
+    case 'boot': DSP.booted = true; DSP.pong = performance.now(); break;
+    case 'pong': DSP.pong = performance.now(); break;
     case 'meter':
       M.raw = m.dbm; M.snr = m.snr; M.noise = m.noise; M.sqlOpen = m.sql; M.ovf = m.ovf; M.dvLock = m.dvLock; M.at = performance.now(); M.rateMeas = m.rateMeas; M.fill = m.fill;
       if (m.under > M.under) { M.under = m.under; if (S.power) { M.buf = true; M.bufT = performance.now(); } }
@@ -190,8 +227,7 @@ DSP.onmessage = e => {
       if (performance.now() - dspErrT > 5000) { dspErrT = performance.now(); toast('DSP-fout: ' + m.msg); }
       break;
   }
-};
-DSP.onerror = e => { console.error('DSP worker', e); toast('De DSP-worker kon niet starten (' + (e.message || 'onbekend') + ')', 5000); };
+}
 SIM.on('stats', s => { if (s.lag && SRC === SIM) { M.buf = true; M.bufT = performance.now(); } });
 SIM.on('tuned', () => { S.dirtyUI = true; });
 
@@ -216,29 +252,30 @@ function audioStart() {
   } catch (e) { console.error(e); toast('Audio kon niet starten: ' + e.message, 4000); S.power = false; return Promise.resolve(false); }
 }
 async function buildAudioGraph() {
-  const ch = new MessageChannel();
-  let done = false;
+  let done = false, take = null;                  // take(port): our end of the link with the DSP worker
   if (A.ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
     try {
       await A.ctx.audioWorklet.addModule('js/audio-worklet.js');
       const node = new AudioWorkletNode(A.ctx, 'sdr-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
-      node.port.postMessage({ port: ch.port2 }, [ch.port2]);
+      take = port => node.port.postMessage({ port }, [port]);
       node.connect(A.an); A.node = node; A.kind = 'AudioWorklet'; A.flush = () => node.port.postMessage({ flush: 1 }); done = true;
     } catch (e) { console.warn('AudioWorklet niet beschikbaar, terugval op ScriptProcessor', e); }
   }
   if (!done) {                                    // fallback: ring buffer on the main thread
     const cap = A.ctx.sampleRate * 2, buf = new Float32Array(cap); let r = 0, w = 0, n = 0, prim = true, under = 0, cnt = 0, st = 'B';
-    ch.port2.onmessage = ev => { const a = ev.data && ev.data.audio; if (!a) return; st = ev.data.stereo || 'B'; for (let i = 0; i < a.length; i++) { buf[w] = a[i]; w = (w + 1) % cap; } n += a.length; if (n > cap / 2) { const d = n - (A.ctx.sampleRate * 0.22 | 0); r = (r + d) % cap; n -= d; } };
+    let link = null;
+    take = port => { link = port; port.onmessage = ev => { const a = ev.data && ev.data.audio; if (!a) return; st = ev.data.stereo || 'B'; for (let i = 0; i < a.length; i++) { buf[w] = a[i]; w = (w + 1) % cap; } n += a.length; if (n > cap / 2) { const d = n - (A.ctx.sampleRate * 0.22 | 0); r = (r + d) % cap; n -= d; } }; };
     const sp = A.ctx.createScriptProcessor(4096, 0, 2);
     sp.onaudioprocess = ev => {
       const L = ev.outputBuffer.getChannelData(0), R = ev.outputBuffer.getChannelData(1);
       if (prim && n > A.ctx.sampleRate * 0.2) prim = false;
       for (let i = 0; i < L.length; i++) { let v = 0; if (!prim && n > 0) { v = buf[r]; r = (r + 1) % cap; n--; } else if (!prim) { prim = true; under++; } L[i] = st === 'R' ? 0 : v; R[i] = st === 'L' ? 0 : v; }
-      if (++cnt >= 2) { cnt = 0; ch.port2.postMessage({ fill: n / A.ctx.sampleRate, under }); }
+      if (++cnt >= 2) { cnt = 0; link.postMessage({ fill: n / A.ctx.sampleRate, under }); }
     };
     sp.connect(A.an); A.node = sp; A.kind = 'ScriptProcessor'; A.flush = () => { r = w = n = 0; prim = true; };
   }
-  DSP.postMessage({ type: 'audioPort', port: ch.port1, rate: A.ctx.sampleRate }, [ch.port1]);
+  A.link = () => { const ch = new MessageChannel(); take(ch.port2); DSP.postMessage({ type: 'audioPort', port: ch.port1, rate: A.ctx.sampleRate }, [ch.port1]); };
+  A.link();
 }
 function audioStop() { if (A.ctx) A.ctx.suspend().catch(() => {}); S.power = false; A.stopped = true; pushParams(); }
 function togglePower() {
@@ -352,7 +389,7 @@ async function openRtl(dev, auto) {
 }
 function switchSource(src) {
   if (SRC === src) return;
-  const old = SRC; SRC = src;
+  const old = SRC; SRC = src; DSP.srcAt = performance.now();
   if (old === SIM) SIM.stop();
   if (src === SIM) SIM.start();
   DSP.postMessage({ type: 'reset', src: src.kind }); if (A.flush) A.flush();
@@ -389,7 +426,8 @@ function autoReconnect() {
 RTL.on('error', e => { toast('RTL-SDR: ' + (e && e.message || e), 3500); });
 let bufWarned = false, badSecs = 0, dropSeen = 0;
 RTL.on('stats', s => {
-  M.rtlStats = s;
+  s.at = performance.now(); M.rtlStats = s;
+  if (DSP.stale(1500)) { dropSeen = s.dropped; badSecs = 0; S.dirtyUI = true; return; }      // not too slow but stopped: DSP.watch() repairs it, a lower rate would not
   const bad = s.rate < s.nominal * 0.93 || s.dropped > dropSeen; dropSeen = s.dropped;
   badSecs = bad ? badSecs + 1 : 0;
   if (badSecs >= 5 && RTL.rate > RTL_RATE_SAFE) {      // this computer cannot keep up: go on at a rate it can handle
@@ -754,6 +792,7 @@ function init() {
   flushParams(); syncRig();
   cardOpen();
   LOG.init();
+  DSP.tick = performance.now(); setInterval(() => DSP.watch(), 1000);
   initUsb();
   requestAnimationFrame(frame);
 }
