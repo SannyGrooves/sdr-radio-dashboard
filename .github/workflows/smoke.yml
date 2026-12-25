@@ -12,17 +12,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, start: 'sh v3/start-linux.sh --no-open' }
-          - { os: windows-latest, start: 'cmd //c v3\\start-windows.bat --no-open' }
-          - { os: macos-latest, start: 'bash v3/start-mac.command --no-browser' }
-          - { os: macos-latest, start: 'SDR_SERVER=python bash v3/start-mac.command --no-browser' }
+          - { name: Linux, os: ubuntu-latest, start: 'sh v3/start-linux.sh --no-open' }
+          - { name: Windows, os: windows-latest, start: 'cd v3 && cmd //c start-windows.bat --no-open' }
+          - { name: macOS (Perl server), os: macos-latest, start: 'bash v3/start-mac.command --no-browser' }
+          - { name: macOS (Python server), os: macos-latest, start: 'SDR_SERVER=python bash v3/start-mac.command --no-browser' }
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: npm install --no-save playwright-core@1
       - name: Start the server with the launcher, then test
         run: |
