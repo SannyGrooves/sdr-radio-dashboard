@@ -22,6 +22,7 @@
  *   unplug:S    after S seconds: 'disconnect' event and pending reads reject (NotFoundError)
  *   hang:S      after S seconds: bulk reads never finish and no event fires (watchdog test)
  *   slowctl     control transfers never answer (timeout test)
+ *   noworker    no WebUSB in the worker: tests the fallback on the main thread
  *   paired      act as if the user already allowed the device (getDevices() returns it)
  * ========================================================================= */
 (function () {
@@ -29,6 +30,8 @@
   if (!m) return;
   const OPT = {};
   decodeURIComponent(m[1]).split(',').forEach(s => { const [k, v] = s.split(':'); if (k) OPT[k.trim()] = v === undefined ? true : Number(v); });
+  const inWorker = typeof window === 'undefined';      // js/usb-worker.js loads this file too
+  if (inWorker && OPT.noworker) { Object.defineProperty(WorkerNavigator.prototype, 'usb', { configurable: true, get() { return undefined; } }); return; }
   const XTAL = 28800000;
   const PAIR_KEY = 'mock-usb-paired';
   const bitrev = b => { let r = 0; for (let i = 0; i < 8; i++) r |= ((b >> i) & 1) << (7 - i); return r; };
@@ -187,7 +190,7 @@
 
   const dev = new FakeRtl();
   const usb = new EventTarget();
-  usb.getDevices = async () => (OPT.paired || localStorage.getItem(PAIR_KEY)) && !dev.gone ? [dev] : [];
+  usb.getDevices = async () => (inWorker || OPT.paired || localStorage.getItem(PAIR_KEY)) && !dev.gone ? [dev] : [];
   usb.requestDevice = async opts => {
     if (navigator.userActivation && !navigator.userActivation.isActive)
       throw dex('SecurityError', "Failed to execute 'requestDevice' on 'USB': Must be handling a user gesture to show a permission request.");
@@ -198,12 +201,17 @@
     return dev;
   };
   usb.onconnect = null; usb.ondisconnect = null;
-  Object.defineProperty(Navigator.prototype, 'usb', { configurable: true, get() { return usb; } });
+  Object.defineProperty((inWorker ? WorkerNavigator : Navigator).prototype, 'usb', { configurable: true, get() { return usb; } });
 
   const fire = type => { const e = new Event(type); e.device = dev; usb.dispatchEvent(e); const h = usb['on' + type]; if (typeof h === 'function') h.call(usb, e); };
-  if (OPT.unplug) setTimeout(() => { dev.gone = true; dev.opened = false; fire('disconnect'); }, OPT.unplug * 1000);
-  if (OPT.hang) setTimeout(() => { dev.hung = true; }, OPT.hang * 1000);
+  /* the page is in charge; the worker's fake device follows */
+  const bc = new BroadcastChannel('mock-usb');
+  const ACT = { unplug() { dev.gone = true; dev.opened = false; fire('disconnect'); }, hang() { dev.hung = true; }, replug() { dev.gone = false; dev.hung = false; fire('connect'); } };
+  if (inWorker) { bc.onmessage = e => ACT[e.data](); return; }
+  const act = a => { bc.postMessage(a); ACT[a](); };
+  if (OPT.unplug) setTimeout(() => act('unplug'), OPT.unplug * 1000);
+  if (OPT.hang) setTimeout(() => act('hang'), OPT.hang * 1000);
   /* re-plug from the console or a test: __mockUsb.replug() */
-  window.__mockUsb = { dev, opt: OPT, state: () => dev.state(), unplug() { dev.gone = true; dev.opened = false; fire('disconnect'); }, replug() { dev.gone = false; dev.hung = false; fire('connect'); } };
+  window.__mockUsb = { dev, opt: OPT, state: () => dev.state(), unplug: () => act('unplug'), replug: () => act('replug') };
   console.info('[mock-usb] nep-RTL-SDR actief (' + decodeURIComponent(m[1]) + ')');
 })();

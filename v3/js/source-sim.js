@@ -29,7 +29,7 @@ class SimSource extends Emitter {
     this.rate = (opts && opts.rate) || 1024000; this.center = (opts && opts.center) || 100e6; this.pending = null;
     this.worker = new Worker('js/sim-worker.js');
     const ch = new MessageChannel();
-    dspWorker.postMessage({ type: 'simPort', port: ch.port1 }, [ch.port1]);
+    dspWorker.postMessage({ type: 'iqPort', port: ch.port1 }, [ch.port1]);
     this.worker.postMessage({ type: 'init', port: ch.port2, rate: this.rate, center: this.center }, [ch.port2]);
     this.worker.onmessage = e => {
       const m = e.data;

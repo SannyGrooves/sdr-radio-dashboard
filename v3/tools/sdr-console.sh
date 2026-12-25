@@ -310,7 +310,7 @@ do_doctor() {
     [ $found = 1 ] || { warn "No Chrome/Edge/Brave/Chromium: only the simulation works (Safari has no WebUSB)."; ok=0; }
   fi
   info "== Files in $APP_DIR"
-  for f in index.html js/app.js js/source-rtl.js js/vendor/webrtlsdr.js tools/sdr-server.pl; do
+  for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-server.pl; do
     [ -r "$APP_DIR/$f" ] || { warn "missing or unreadable: $f"; ok=0; }
   done
   for f in "$APP_DIR"/start-mac.command "$APP_DIR"/install-mac.sh "$TOOLS_DIR"/sdr-console.sh "$TOOLS_DIR"/sdr-server.pl; do

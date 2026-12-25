@@ -86,6 +86,7 @@ v3/
   js/sim-worker.js            worker die simulatie-IQ in echte tijd maakt
   js/engine.js                gedeelde DSP-bouwstenen (FFT, FIR, halfband) en de simulatiemotor
   js/source-rtl.js            SignalSource: RTL-SDR via WebUSB (fouten, watchdog, transfers)
+  js/usb-worker.js            worker die de RTL-SDR leest, los van het scherm (WebUSB in een worker)
   js/dsp-worker.js            gedeelde DSP: DDC, filters, demodulatie, NB/NR, spectrum, resampling
   js/audio-worklet.js         AudioWorklet-speler (met ScriptProcessor als terugval)
   js/scene.js                 de gesimuleerde 'ether': fictieve stations van 10 kHz tot 3 GHz

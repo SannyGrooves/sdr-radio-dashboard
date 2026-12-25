@@ -1,0 +1,130 @@
+# Bug report: stuttering sound and slow Chrome (RTL-SDR V3, macOS)
+
+Date: 25 December 2026. Code reviewed: `v3/` at commit `880d1d2`. Line numbers refer to that commit.
+
+## Summary
+
+The sound stutters because one busy thread does too much. In the old code the browser's main thread drew
+the whole console **and** read the USB dongle. Every time drawing took too long, samples arrived late, and
+the sound buffer (about 0.1 s) ran empty. On top of that, blocks the signal processor could not keep up with
+were queued without any limit, so memory use and delay kept growing. That fits "works for some seconds, then
+stutters and Chrome gets extremely slow".
+
+The fixes move the USB reading to its own thread, put a limit on the queue, double the sound buffer and
+cut the drawing work.
+
+**Not yet proven on your Mac.** Everything was measured with the repo's simulated dongle in headless Chromium
+on Linux without a graphics card. The mechanism was reproduced there, but the exact share of each cause on
+your Mac is an inference until you test it with the real V3.
+
+## Measurements
+
+Simulated dongle, 2.048 MS/s, WFM. "Underruns" are moments when the sound buffer was empty (audible gaps).
+
+| Test | Before | After |
+|---|---|---|
+| Normal, 12 s: main thread busy | 89 % | 32 % |
+| Normal: lowest sound buffer level | 0.059 s | 0.195 s |
+| Main thread blocked 150 ms every second, 12 s | 2 underruns, buffer reached 0 | 0 underruns, lowest 0.189 s |
+| Same, 60 s | not run | 0 underruns, lowest 0.190 s |
+| Main thread slowed 4x, 12 s: underruns | 2 | 0 |
+| Main thread slowed 4x: animation callbacks per second | 0.9 | 22 |
+| Signal processing made too slow on purpose, 14 s | 17 underruns, only 1.26 of 2.05 MS/s processed, the rest queued (about 1.6 MB/s of growing backlog) | 6-7 underruns at the start, then automatic step down to 1.024 MS/s and stable |
+
+The signal processing itself is not the bottleneck: about 7 ms per 32 ms of signal (22 % of one core) here.
+
+## Fixed bugs
+
+### High: these cause the stutter and the slowdown
+
+**1. USB was read on the main thread** (`js/source-rtl.js:94`, `js/app.js:331`)
+Any drawing, garbage collection or page work delayed the next USB read.
+*Fix:* new `js/usb-worker.js` reads the dongle in its own thread and sends samples straight to the signal
+processor. If a browser has no USB in workers, the old route is used automatically.
+
+**2. Only 3 USB reads in flight, about 96 ms** (`js/source-rtl.js:29`)
+A pause longer than that makes the dongle lose samples.
+*Fix:* 8 reads (about 256 ms). The menu now offers 4, 8 or 12; an old saved value of 2 or 3 becomes 8.
+
+**3. Unlimited queue to the signal processor** (`js/app.js:331`, `js/dsp-worker.js:320`)
+If the processor falls behind, blocks pile up forever: more memory, more delay, no recovery.
+*Fix:* every block is acknowledged and at most 8 wait. Beyond that, blocks are skipped and counted
+("overgeslagen" in the IQ panel). With a backlog, spectrum work is skipped first so sound has priority.
+The simulator has the same limit.
+
+**4. Sound buffer too small** (`js/audio-worklet.js:9`, `js/dsp-worker.js:315`, `js/app.js:205`)
+Playback started at 80 ms and aimed for 120 ms, using the lowest-latency audio mode.
+*Fix:* 200 ms start, 220 ms target, smoothed speed correction and the "playback" audio mode.
+The cost: volume and tuning are heard about 0.1 s later.
+
+**5. Too much drawing** (`js/app.js:619`, `js/tft.js:30,324`, `js/scope.js:45`)
+The TFT was redrawn on every screen refresh (up to 120 times a second on a ProMotion Mac) while new data
+comes 25 times a second. Both waterfalls were forced onto the CPU with `willReadFrequently`, though nothing
+ever reads them back, and nine labels per frame used a slow blur shadow.
+*Fix:* about 30 pictures/s for the TFT and 15/s for the IQ panel, normal canvases, no blur, a size limit on
+the wide canvas, and text is only updated when it changes.
+
+### Medium: stability
+
+**6. A new canvas for every tuning step** (`js/scope.js:58`)
+Each move of the IQ window allocated a 1024 x 160 canvas. *Fix:* one reused canvas.
+
+**7. One USB stall could count as several failures** (`js/source-rtl.js:96-123`)
+Every read in flight fails together, and each was repaired and counted separately; more than 8 ends the
+connection. *Fix:* one repair for the whole group.
+
+**8. A failed tune could block later tuning** (`js/source-rtl.js:169`)
+After an error the failed frequency stayed "pending", so the console thought it was already there.
+*Fix:* it returns to the last good frequency. (Found by reading; not reproduced in a test.)
+
+**9. The "no samples" watchdog could blame the dongle for a frozen page** (`js/source-rtl.js:129`)
+After a freeze over 1.5 s it could switch to simulation. *Fix:* it ignores time in which its own thread was
+blocked. (Found by reading; a 2.5 s freeze did not trigger it in the old version either.)
+
+**10. The sample rate changed on screen before the dongle had it** (`js/source-rtl.js:176`)
+Blocks were labelled with the wrong rate for a moment, and stayed wrong if the change failed.
+*Fix:* the rate is updated after the dongle confirms.
+
+**11. No way out on a slow computer**
+The console only showed a warning. *Fix:* after 5 bad seconds in a row it goes to 1.024 MS/s by itself and
+says so. The lower rate is saved; you can raise it again in MENU.
+
+**12. Sound did not resume after an audio interruption** such as sleep or a changed audio device
+*Fix:* playback is resumed when POWER is on. (Not testable here.)
+
+### Low
+
+**13. The sleep timer did not work in a background tab** (`js/app.js:556`): it only ran while drawing. *Fixed.*
+
+**14. Very small numbers slowed the filters during silence** (`js/dsp-worker.js`): about 18 % extra work when
+tuned outside the window (6.6 against 5.6 ms per block). *Fixed.*
+
+**15. Spectrum was still calculated for a hidden tab.** *Fixed.*
+
+## Open, not changed
+
+- **USB command timeouts** (`js/source-rtl.js:45`): a timed-out command is not cancelled, so a late one could
+  mix with the next. This needs a dongle that hangs halfway to test.
+- **After a watchdog or USB failure** you must click "Opnieuw verbinden"; only re-plugging reconnects by itself.
+- **The port can change** (first free port from 8765). Settings and USB permission belong to one address,
+  so on another port they seem lost.
+- **`sdr-console stop`** recognises its server by words such as "perl" or "python" (`tools/sdr-console.sh:149`).
+  With an old PID file it could, rarely, stop another program.
+- **No automated tests** in the repo.
+
+## Also checked, still working
+
+Stall, babble, unplug and re-plug, hang, no access, busy, cancelled, unknown tuner, Blog V4, USB timeout,
+tuning, sample rate, gain and PPM changes, switching to simulation and back, and the main-thread fallback.
+With the unrealistic case of a USB error every 12 to 40 reads, sound still has gaps, but the connection stays up.
+
+## How to test on your Mac
+
+1. Get the new version and run `bash install-mac.sh` again: the copy in `~/Applications/SDR-Console` does not
+   update by itself.
+2. Close all old console tabs, open the console and connect the V3.
+3. Listen to a strong FM station for 5 minutes and tune around.
+4. Look at the line above the IQ panel: "gemeten" should stay close to the chosen rate, and "overgeslagen"
+   should not keep rising. A few skipped blocks right after connecting are normal.
+5. If it still stutters, choose 1.024 MS/s (MENU > Samplerate RTL), and note the "gemeten", "stalls" and
+   "overgeslagen" values, your Mac model and Chrome version.

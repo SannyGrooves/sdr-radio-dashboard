@@ -150,7 +150,7 @@ fi
 
 # ---------------------------------------------------------------- package check
 step "Checking the package in $SRC_DIR"
-for f in index.html js/app.js js/source-rtl.js js/vendor/webrtlsdr.js tools/sdr-console.sh tools/sdr-server.pl; do
+for f in index.html js/app.js js/source-rtl.js js/usb-worker.js js/vendor/webrtlsdr.js tools/sdr-console.sh tools/sdr-server.pl; do
   [ -f "$SRC_DIR/$f" ] || die "missing $f - run install-mac.sh from the v3 folder of the download."
 done
 say "Package complete."
