@@ -82,6 +82,7 @@ v3/
   js/rig.js                   hotspots, draaiknoppen, LED's op de foto
   js/tft.js                   het TFT-scherm: meter, frequentie, scope, waterval, MENU, QUICK
   js/mobile.js                compacte weergave (< 900 px) en snelbalk
+  js/sound.js                 geluidscontrole: waarom is het stil, testtoon, diagnose
   js/source-sim.js            SignalSource: simulator (stuurt sim-worker.js aan)
   js/sim-worker.js            worker die simulatie-IQ in echte tijd maakt
   js/engine.js                gedeelde DSP-bouwstenen (FFT, FIR, halfband) en de simulatiemotor

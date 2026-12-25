@@ -18,16 +18,20 @@
   </div>
   <nav>
     <button class="pill sim" id="srcPill" type="button" title="Signaalbron (klik om te wisselen)">SIM</button>
-    <span class="pill" id="audioPill">geluid uit</span>
+    <button class="pill" id="audioPill" type="button" title="Geluid aanzetten of controleren">geluid uit</button>
     <button class="btn" id="srcBtn" type="button" title="RTL-SDR verbinden of simulatie kiezen"><span class="lg">Signaalbron</span><span class="sh">Bron</span></button>
     <a class="btn" href="handleiding.html" title="Nederlandse handleiding"><span class="lg">Handleiding</span><span class="sh">Hulp</span></a>
     <button class="btn" id="uiBtn" type="button" title="Wissel tussen de compacte aanraak-indeling en het volledige paneel">Compact</button>
+    <button class="btn" id="sndBtn" type="button" title="Geen geluid? Zoek uit waar het stopt"><span class="lg">Geluidscontrole</span><span class="sh">Geluid</span></button>
     <button class="btn" id="helpBtn" type="button" title="Sneltoetsen"><span class="lg">Sneltoetsen</span><span class="sh">Toetsen</span></button>
   </nav>
 </header>
 
 <div id="lostBar" hidden role="alert"><span id="lostMsg">RTL-SDR losgekoppeld — simulatie actief</span>
   <button class="btn sm primary" id="lostRe" type="button">Opnieuw verbinden</button><button class="btn sm" id="lostX" type="button">Sluiten</button></div>
+
+<div id="sndBar" hidden role="alert"><span id="sndMsg"></span>
+  <button class="btn sm primary" id="sndBarFix" type="button">Geluid aanzetten</button><button class="btn sm" id="sndBarMore" type="button">Geluidscontrole</button></div>
 
 <!-- compact touch bar (< 900 px) -->
 <section id="mbar" aria-label="Snel afstemmen">
@@ -95,6 +99,15 @@
   <div class="dlgrow"><button class="btn" id="ccClose" type="button">Sluiten</button></div>
 </dialog>
 
+<dialog id="sndDlg" aria-labelledby="sndDlgT">
+  <h2 id="sndDlgT">Geluidscontrole</h2>
+  <p id="sndNow" aria-live="polite"></p>
+  <div class="dlgrow"><button class="btn primary" id="sndFix" type="button" hidden></button><button class="btn" id="sndTest" type="button">Speel testtoon</button><button class="btn" id="sndCopy" type="button">Kopieer diagnose</button></div>
+  <p class="hint" id="sndTestMsg" aria-live="polite"></p>
+  <pre id="sndRep"></pre>
+  <form method="dialog" class="dlgrow"><button class="btn">Sluiten</button></form>
+</dialog>
+
 <dialog id="freqDlg"><form method="dialog" id="freqForm"><h3>Frequentie invoeren</h3>
   <p class="hint">Getal tot 3000 = MHz, daarboven kHz. Eenheden <code>hz</code> <code>khz</code> <code>mhz</code> <code>ghz</code> en een modus mogen erachter: <code>7,055</code> &middot; <code>7055</code> &middot; <code>14074 usb</code> &middot; <code>145.5m fm</code> &middot; <code>1.09ghz</code></p>
   <input id="freqIn" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Frequentie">
@@ -129,6 +142,7 @@
 <script src="js/tft.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/mobile.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

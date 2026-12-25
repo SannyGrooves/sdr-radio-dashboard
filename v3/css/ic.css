@@ -74,8 +74,10 @@ table.keys td:first-child{white-space:nowrap;width:1%}
 .err ol{margin:0;padding-left:20px}
 .err li{margin:3px 0}
 .err pre{background:#0d0f15;border:1px solid #333a4a;border-radius:6px;padding:8px;white-space:pre-wrap;word-break:break-all;margin:6px 0 0;user-select:all}
-#lostBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:#3a2410;border-bottom:1px solid #7a4d16;padding:8px 14px;color:#ffd9a8}
-#lostBar[hidden]{display:none}
+#lostBar,#sndBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:#3a2410;border-bottom:1px solid #7a4d16;padding:8px 14px;color:#ffd9a8}
+#lostBar[hidden],#sndBar[hidden]{display:none}
+.btn[hidden]{display:none}
+#sndRep{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:40vh;overflow:auto;background:#0b0d14;border:1px solid #2a2f3d;border-radius:6px;padding:8px;user-select:text}
 
 /* ================= RIG (IC-R8600 photo + live parts) ================= */
 #rigFit{position:relative;width:100%;margin:0 auto;overflow:hidden}

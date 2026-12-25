@@ -344,6 +344,10 @@ do_doctor() {
     # a USB device or interface that is open in some program carries that program's PID and name
     b="$( { ioreg -r -c IOUSBHostInterface -l -w0; ioreg -r -c IOUSBHostDevice -l -w0; } 2>/dev/null | usb_owner)"
     [ -n "$b" ] && info "  in use by: $b"
+    case "$b" in *Chrome*|*Edge*|*Brave*|*Chromium*|*Vivaldi*|*Opera*)
+      info "  This is normal while the console is connected. Connected but no sound: click 'Geluidscontrole' in the console."
+      info "  Not connected ('RTL-SDR is bezet'): close other console tabs, or quit the browser completely (Cmd+Q)." ;;
+    esac
     b="$(pgrep -lif 'rtl_tcp|rtl_fm|sdrpp|SDR\+\+|gqrx|CubicSDR|dump1090|SDRangel' 2>/dev/null | head -n 3)"
     [ -n "$b" ] && warn "another SDR program may hold the dongle: $b"
   else
