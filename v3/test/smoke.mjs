@@ -85,6 +85,33 @@ await run('rtl', async p => {
   await click('soft0'); await click('soft0'); await click('soft0'); await p.click('#k_menu'); await p.waitForTimeout(100); await click('mrow:3'); const sel = await p.evaluate(() => MENU.sel);
   check('soft keys, FIL and menu rows react to a normal click', soft === 'LSB' && fil2 !== fil && sel === 3, { soft, fil, fil2, sel });
 });
+await run('rtl', async p => {      // the main dial: exact steps with drag, mouse wheel and trackpad
+  const f = () => p.evaluate(() => S.f), set = v => p.evaluate(x => setFreq(x, { force: true }), v), got = {}, want = {};
+  const it = async (k, w, from, fn) => { await set(from); await fn(); got[k] = await f(); want[k] = w; };
+  await p.evaluate(() => { setMode('wfm'); S.tsAuto = true; S.ts = 100; S.fine = false; });
+  const { x, y, r } = await p.evaluate(() => { const b = document.querySelector('#dialMain').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 }; });
+  const at = (deg, k) => [x + r * k * Math.cos(deg * Math.PI / 180), y + r * k * Math.sin(deg * Math.PI / 180)];
+  const turn = async (deg, k = 0.8) => { await p.mouse.move(...at(-60, k)); await p.mouse.down(); for (let i = 1; i <= 41; i++) await p.mouse.move(...at(-60 + deg * i / 41, k)); await p.mouse.up(); };
+  // events: [deltaX, deltaY, ms since the previous event, shift]
+  const wheel = ev => p.evaluate(list => { let t = (window.__t = (window.__t || 1e6) + 5000); for (const [deltaX, deltaY, ms, shiftKey] of list) { t += ms; const e = new WheelEvent('wheel', { deltaX, deltaY, shiftKey, cancelable: true }); Object.defineProperty(e, 'timeStamp', { value: t }); document.querySelector('#dialMain').dispatchEvent(e); } }, ev);
+  const n = (k, e) => Array.from({ length: k }, () => e);
+  await it('drag 41 degrees = 10 steps', 101000, 100000, () => turn(41));
+  await it('drag back', 99000, 100000, () => turn(-41));
+  await it('jitter at the centre', 100000, 100000, async () => { await p.mouse.move(x + 2, y); await p.mouse.down(); for (const [a, b] of [[0, 2], [-2, 0], [0, -2], [2, 0]]) await p.mouse.move(x + a, y + b); await p.waitForTimeout(500); await p.mouse.up(); });
+  await it('5 mouse notches', 100500, 100000, () => wheel(n(5, [0, -100, 90])));
+  await it('5 slow Mac mouse notches down', 99500, 100000, () => wheel(n(5, [0, 4.0002, 120])));
+  await it('trackpad 200 px', 100500, 100000, () => wheel(n(50, [0, -4, 16])));
+  await it('shift + wheel up on a Mac', 101000, 100000, () => wheel([[-4.0002, 0, 0, true]]));
+  await it('sideways swipe', 100000, 100000, () => wheel(n(30, [10, 0, 16])));
+  await it('between two steps, up', 100100, 100060, () => wheel([[0, -100, 0]]));
+  await it('between two steps, down', 100000, 100060, () => wheel([[0, 100, 0]]));
+  await p.mouse.click(x, y - r * 0.5); got.fine = await p.evaluate(() => S.fine); want.fine = true;
+  await it('fine drag', 100100, 100000, () => turn(41));
+  await it('fine wheel', 99990, 100000, () => wheel([[0, 100, 0]]));
+  await p.mouse.click(x, y - r * 0.5); got.normal = await p.evaluate(() => S.fine); want.normal = false;
+  const bad = Object.keys(want).filter(k => got[k] !== want[k]);
+  check('the main dial tunes in exact steps', !bad.length, bad.length ? bad.map(k => [k, got[k], want[k]]) : Object.keys(want).length + ' cases');
+});
 const logFile = new URL('../.run/console.log', import.meta.url), flag = new URL('../.run/log-on', import.meta.url);
 const post = headers => fetch(new URL('log', base), { method: 'POST', headers, body: 'smoke\x1b[31m\n' });
 check('the event log is on', (await (await fetch(new URL('log', base))).text()).trim() === 'on', '');

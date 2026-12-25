@@ -74,7 +74,8 @@ class WideScope {
     cv.addEventListener('click', e => { if (!this.rate) return; const r = cv.getBoundingClientRect(); this.cb.onTune(this.fAt(e.clientX - r.left)); });
     cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); this.hover = e.clientX - r.left; });
     cv.addEventListener('mouseleave', () => { this.hover = null; });
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.cb.onStep(e.deltaY < 0 ? 1 : -1, e.shiftKey); }, { passive: false });
+    const steps = wheelSteps();
+    cv.addEventListener('wheel', e => { e.preventDefault(); const s = steps(e); if (s) this.cb.onStep(s, e.shiftKey); }, { passive: false });
   }
   draw(st) {
     const g = this.g, W = this.W, H = this.H, k = this.k; g.setTransform(k, 0, 0, k, 0, 0);

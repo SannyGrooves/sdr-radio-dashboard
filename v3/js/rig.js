@@ -38,7 +38,7 @@ const DIALS = [
   { id: 'dialA', cx: 182, cy: 98, r: 42, deg: 14, tip: 'DIAL A: AF-volume (klik = dempen)' },
   { id: 'dialB', cx: 182, cy: 288, r: 42, deg: 14, tip: 'DIAL B: squelch of RF-gain (klik = wisselen)' },
   { id: 'dialC', cx: 822, cy: 88, r: 39, deg: 14, tip: 'DIAL C: filterbreedte / IF-shift / notch / NR (klik = wisselen)' },
-  { id: 'dialMain', cx: 909, cy: 321, r: 98, deg: 4, tip: 'Hoofdafstemknop (slepen of muiswiel; shift = 10 stappen)' }
+  { id: 'dialMain', cx: 909, cy: 321, r: 98, deg: 4, tip: 'Hoofdafstemknop (slepen of muiswiel; shift + wiel = 10 stappen; klik = fijn, 1/10 stap)' }
 ];
 const LEDS = [['ledPwr', 45, 71, 7, 25], ['ledRx', 784, 164, 7, 19]];
 const DIALC_NAME = ['FILTERBREEDTE', 'IF-SHIFT', 'NOTCH', 'NR-NIVEAU'];
@@ -54,7 +54,7 @@ function dialTurn(id, d) {
     case 'dialC': dialCTurn(d); break;
     default:
       if (MENU.open && MENU.open !== 'func') { menuTurn(d, true); break; }
-      tuneBy(d);
+      tuneBy(d, dialTs());
   }
 }
 /* RF gain: SIM = 0-100 % front-end gain; RTL = the R820T gain steps 0 - 49.6 dB plus AUTO */
@@ -102,7 +102,9 @@ function dialPush(id) {
     case 'dialA': S.mute = !S.mute; pushParams(); tftPop('DEMPEN', S.mute ? 'AAN' : 'UIT'); break;
     case 'dialB': S.dialB = S.dialB === 'sql' ? 'rf' : 'sql'; saveState(); tftPop('DIAL B', S.dialB === 'sql' ? 'SQUELCH' : SRC.kind === 'rtl' ? 'RF-GAIN (tuner)' : 'RF-GAIN'); break;
     case 'dialC': S.dialC = (S.dialC + 1) % 4; saveState(); tftPop('DIAL C', DIALC_NAME[S.dialC]); break;
-    default: break;
+    default:
+      if (S.mch || (MENU.open && MENU.open !== 'func')) break;      // the dial does not tune now
+      S.fine = !S.fine; saveState(); tftPop('HOOFDKNOP', (S.fine ? 'FIJN · ' : 'NORMAAL · ') + tsText(dialTs()));
   }
   S.dirtyUI = true;
 }
@@ -141,18 +143,29 @@ function makeDial(d) {
   el.setAttribute('role', 'slider'); el.setAttribute('aria-label', d.tip); el.tabIndex = -1;
   Object.assign(el.style, { left: (d.cx - d.r) + 'px', top: (d.cy - d.r) + 'px', width: (2 * d.r) + 'px', height: (2 * d.r) + 'px',
     backgroundImage: `url(${RIG_IMG})`, backgroundSize: RIG_W + 'px ' + RIG_H + 'px', backgroundPosition: `${-(d.cx - d.r)}px ${-(d.cy - d.r)}px` });
-  let ang = 0, last = null, acc = 0, moved = false, t0 = 0, hold = 0;
-  const angle = e => { const r = el.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
+  let ang = 0, last = null, acc = 0, moved = false, t0 = 0;
+  // position from the centre in photo pixels; the place on the page is kept from the press, because a bar above can move it
+  const pos = (e, r) => ({ x: (e.clientX - r.left) / r.width * 2 * d.r - d.r, y: (e.clientY - r.top) / r.height * 2 * d.r - d.r });
   const spin = a => { ang += a; el.style.transform = `rotate(${ang}deg)`; };
-  el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ } last = angle(e); acc = 0; moved = false; t0 = performance.now(); el.classList.add('act'); });
-  el.addEventListener('pointermove', e => {
-    if (last == null) return; const a = angle(e); let dd = a - last; if (dd > 180) dd -= 360; if (dd < -180) dd += 360; last = a;
-    if (Math.abs(dd) > 0.5) moved = true; acc += dd; spin(dd);
-    while (Math.abs(acc) >= d.deg) { const s = acc > 0 ? 1 : -1; acc -= d.deg * s; dialTurn(d.id, s); }
+  const box = () => { const t = el.style.transform; el.style.transform = 'none'; const r = el.getBoundingClientRect(); el.style.transform = t; return r; };      // unrotated
+  el.addEventListener('pointerdown', e => {
+    if (last || e.button) return;
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ }
+    const r = box(), p = pos(e, r); last = { id: e.pointerId, r, p, p0: p }; acc = 0; moved = false; t0 = performance.now(); el.classList.add('act');
   });
-  const up = e => { if (last == null) return; last = null; el.classList.remove('act'); if (e.type === 'pointerup' && !moved && performance.now() - t0 < 450) { keyBeep(); dialPush(d.id); } };
+  el.addEventListener('pointermove', e => {
+    if (!last || e.pointerId !== last.id) return;
+    const a = last.p, b = last.p = pos(e, last.r); if (Math.hypot(b.x - last.p0.x, b.y - last.p0.y) > 3) moved = true;
+    // angle turned; close to the centre a tiny movement is a large angle, so there it counts for less
+    const lever = Math.min(1, Math.min(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y)) / (0.6 * d.r)) ** 2;
+    const dd = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y) * 180 / Math.PI * lever;
+    acc += dd; spin(dd);
+    while (Math.abs(acc) >= d.deg) { const s = acc > 0 ? 1 : -1; acc -= d.deg * s; moved = true; dialTurn(d.id, s); }
+  });
+  const up = e => { if (!last || e.pointerId !== last.id) return; last = null; el.classList.remove('act'); if (e.type === 'pointerup' && !moved && performance.now() - t0 < 450) { keyBeep(); dialPush(d.id); } };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('wheel', e => { e.preventDefault(); const s = e.deltaY < 0 ? 1 : -1; spin(s * d.deg); dialTurn(d.id, s * (e.shiftKey && d.id === 'dialMain' ? 10 : 1)); }, { passive: false });
+  const steps = wheelSteps();
+  el.addEventListener('wheel', e => { e.preventDefault(); const s = steps(e); if (!s) return; spin(s * d.deg); dialTurn(d.id, s * (e.shiftKey && d.id === 'dialMain' ? 10 : 1)); }, { passive: false });
   return el;
 }
 function buildRig() {

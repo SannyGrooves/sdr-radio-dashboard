@@ -238,6 +238,7 @@ function drawTopBar(g) {
   hit(141, 0, 60, 30, filNext, 'fil');
   // status tags
   const tags = [];
+  if (S.fine) tags.push(['FIJN', 1]);
   if (S.scan) tags.push(['SCAN', 1]); if (S.prioOn) tags.push(['PRIO', 1]);
   tags.push(['AGC-' + (S.agc === 'OFF' ? 'OFF' : S.agc), 0]);
   if (S.preatt > 0 && PREATT[S.preatt]) tags.push([PREATT[S.preatt].tag, S.preatt === 1 ? 1 : 0]);

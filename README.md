@@ -200,7 +200,8 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 
 1. Click **Verbind RTL-SDR** (connect) and pick your dongle, or **Simulatie gebruiken** (simulation).
    The click also starts the audio. A dongle you allowed before reconnects automatically next time.
-2. Tune with the **main dial** (drag in a circle or use the mouse wheel), by tapping the spectrum, or by
+2. Tune with the **main dial** (drag in a circle, or use the mouse wheel or trackpad; click the dial for fine tuning
+   in 1/10 steps, shown as *FIJN*), by tapping the spectrum, or by
    tapping the frequency and typing it: a number up to 3000 is MHz, above that kHz (`100`, `7135`,
    `438.65 mhz`, `145.5 fm`).
 3. **DIAL A** = volume (click = mute) · **DIAL B** = squelch or RF gain (click to switch) ·
