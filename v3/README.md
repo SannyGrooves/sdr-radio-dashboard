@@ -8,7 +8,7 @@
 
 Een webconsole in de stijl van de Icom IC-R8600. Hij ontvangt echte signalen van een
 RTL-SDR-dongle via WebUSB, of draait als simulator zonder dongle. Alles is statisch
-(HTML/CSS/JS): geen build-stap, geen CDN, geen server-code. Er verlaat geen data de browser.
+(HTML/CSS/JS): geen build-stap, geen CDN; de lokale webserver levert bestanden en schrijft het logboek. Er verlaat geen data de browser.
 Instellingen worden alleen in `localStorage` van de browser bewaard.
 
 ### Starten
@@ -16,7 +16,7 @@ Instellingen worden alleen in `localStorage` van de browser bewaard.
 **macOS (Catalina 10.15 t/m Tahoe 26), installeren:** open Terminal in de map `v3` en typ
 `bash install-mac.sh`. Dat installeert naar `~/Applications/SDR-Console`, herstelt de rechten
 (uitvoerbaar, quarantaine-vlag, eigenaar, regeleinden), zet het commando `sdr-console`
-(`start`, `stop`, `status`, `open`, `doctor`, `fix`, `uninstall`) in `~/.local/bin` en start de console.
+(`start`, `stop`, `status`, `open`, `log`, `doctor`, `fix`, `uninstall`) in `~/.local/bin` en start de console.
 De webserver is `tools/sdr-server.pl` (Perl zit in elke macOS); anders python3 of ruby.
 
 **macOS zonder installeren:** dubbelklik `start-mac.command` in de map `v3`. Het script start een
@@ -38,6 +38,12 @@ automatisch weer verbonden.
 
 Uitleg over bediening, frequentie-invoer, banden, mobiel gebruik en drivers (Zadig, Linux
 udev, Android OTG) staat in **handleiding.html**.
+
+### Logboek
+
+`sdr-console start log` (Windows: `start-windows.bat log`, Linux: `sh start-linux.sh log`) houdt in
+`.run/console.log` bij wat er gebeurt: USB, geluid, haperingen, fouten en elke 10 s een statusregel. Het blijft
+aan tot `sdr-console log stop` (Windows/Linux: `nolog`). Het bestand blijft op je computer.
 
 ### Vereisten
 
@@ -82,6 +88,7 @@ v3/
   js/rig.js                   hotspots, draaiknoppen, LED's op de foto
   js/tft.js                   het TFT-scherm: meter, frequentie, scope, waterval, MENU, QUICK
   js/mobile.js                compacte weergave (< 900 px) en snelbalk
+  js/log.js                   logboek voor foutzoeken; naar .run/console.log als het aan staat
   js/sound.js                 geluidscontrole: waarom is het stil, testtoon, diagnose
   js/source-sim.js            SignalSource: simulator (stuurt sim-worker.js aan)
   js/sim-worker.js            worker die simulatie-IQ in echte tijd maakt
@@ -111,7 +118,7 @@ Opgeslagen worden alleen instellingen, geheugenkanalen en de laatste bron, onder
 
 A web console styled after the Icom IC-R8600. It receives real signals from an RTL-SDR
 dongle over WebUSB, or runs as a simulator without one. Everything is static (HTML/CSS/JS):
-no build step, no CDN, no server code. No data leaves the browser. Settings are stored only
+no build step, no CDN; the local web server serves files and writes the event log. No data leaves the browser. Settings are stored only
 in the browser's `localStorage`. The user interface is in Dutch.
 
 ### Running
@@ -119,7 +126,7 @@ in the browser's `localStorage`. The user interface is in Dutch.
 **macOS (Catalina 10.15 to Tahoe 26), install:** open Terminal in the `v3` folder and run
 `bash install-mac.sh`. It installs to `~/Applications/SDR-Console`, repairs permissions (execute bits,
 quarantine flag, ownership, line endings), adds the `sdr-console` command (`start`, `stop`, `status`,
-`open`, `doctor`, `fix`, `uninstall`) in `~/.local/bin` and starts the console. The web server is
+`open`, `log`, `doctor`, `fix`, `uninstall`) in `~/.local/bin` and starts the console. The web server is
 `tools/sdr-server.pl` (Perl ships with every macOS), with python3 or ruby as fallback.
 
 **macOS without installing:** double-click `start-mac.command` in the `v3` folder. It starts a web server
@@ -139,6 +146,12 @@ dongle you allowed before reconnects automatically on later visits.
 
 The full manual (Dutch) is **handleiding.html**. It covers the controls, frequency entry,
 bands, mobile use and drivers (Zadig, Linux udev, Android OTG).
+
+### Event log
+
+`sdr-console start log` (Windows: `start-windows.bat log`, Linux: `sh start-linux.sh log`) records USB events, sound,
+freezes, errors and a status line every 10 s in `.run/console.log`, until `sdr-console log stop` (Windows/Linux:
+`nolog`). The file stays on your computer.
 
 ### Requirements
 

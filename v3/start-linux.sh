@@ -1,5 +1,6 @@
 #!/bin/sh
-# Start the SDR console on Linux: sh start-linux.sh [--port N]
+# Start the SDR console on Linux: sh start-linux.sh [log | nolog] [--port N]
+# 'log' keeps an event log in .run/console.log for finding problems, until 'nolog'.
 # Opens Chrome, Chromium or Edge. Press Ctrl+C to stop.
 cd "$(dirname "$0")" || exit 1
 command -v python3 >/dev/null 2>&1 || { echo "python3 not found. Install it, for example: sudo apt install python3" >&2; exit 1; }

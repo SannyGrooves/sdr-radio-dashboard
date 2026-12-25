@@ -244,6 +244,7 @@ class RtlUsb extends RtlSource {
   }
   sync(st) { if (st && this.remote) { this.rate = st.rate; this.center = st.center; this.tunerName = st.tunerName; this.v4 = st.v4; if (st.state !== 'opening') this.state = st.state; } }
   onMsg(m) {
+    if (m.log) { LOG.add(m.log, 'USB-worker:', ...m.args); return; }
     if (m.id) {
       const c = this.calls.get(m.id); this.calls.delete(m.id); this.sync(m.st); if (!c) return;
       if (m.err) c.rej(Object.assign(new Error(m.err.message), m.err)); else c.res(m.val);

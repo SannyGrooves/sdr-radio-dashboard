@@ -10,6 +10,8 @@
 # - listens on 127.0.0.1 only (not reachable from the network) unless told otherwise
 # - GET and HEAD, correct MIME types (JavaScript modules and AudioWorklets need text/javascript)
 # - refuses paths outside the root, '..' and hidden files/folders (.run, .git, ...)
+# - /log: GET says 'on' or 'off'; POST appends the page's event log to .run/console.log, only while the
+#   file .run/log-on exists (sdr-console start log)
 # - one process per connection (fork), 20 s timeout per request
 # Exit codes: 0 normal, 2 bad arguments, 3 port could not be opened.
 # =============================================================================
@@ -38,6 +40,9 @@ my %MIME = (
   svg => 'image/svg+xml', ico => 'image/x-icon', pdf => 'application/pdf', wasm => 'application/wasm',
   woff => 'font/woff', woff2 => 'font/woff2', wav => 'audio/wav', mp3 => 'audio/mpeg', zip => 'application/zip',
 );
+
+my $LOG_MAX_BODY = 1_000_000;              # one POST
+my $LOG_MAX_FILE = 5_000_000;              # then console.log becomes console.log.1
 
 my $srv = IO::Socket::INET->new(LocalAddr => $bind, LocalPort => $port, Proto => 'tcp',
                                 Listen => SOMAXCONN, ReuseAddr => 1);
@@ -68,19 +73,44 @@ sub reply {
   return $code;
 }
 
+# The X-SDR-Log header keeps other web sites out: a browser refuses to send it to another origin.
+sub log_request {
+  my ($c, $method, $head) = @_;
+  my $file = "$real_root/.run/console.log";
+  my $on = -e "$real_root/.run/log-on";
+  if ($method eq 'POST') {
+    my $len = $head->{'content-length'} || '';
+    return reply($c, 403, 'Forbidden') unless $head->{'x-sdr-log'};
+    return reply($c, 413, 'Payload Too Large') unless $len =~ /^\d{1,9}$/ && $len <= $LOG_MAX_BODY;
+    my ($body, $got) = ('', 0);
+    while ($got < $len) { my $n = read($c, $body, $len - $got, $got); last unless $n; $got += $n; }
+    return reply($c, 400, 'Bad Request') if $got != $len;
+    if ($on) {
+      $body =~ tr/\x00-\x08\x0b-\x1f\x7f//d;      # no terminal control codes in the log
+      rename $file, "$file.1" if (-s $file || 0) > $LOG_MAX_FILE;
+      my $fh;
+      if (!open($fh, '>>:raw', $file) || !defined syswrite($fh, $body)) { return reply($c, 500, 'Cannot write the log'); }
+      close $fh;
+    }
+  } elsif ($method ne 'GET') { return reply($c, 405, 'Method Not Allowed', undef, "Allow: GET, POST\r\n"); }
+  return reply($c, 200, 'OK', $on ? "on\n" : "off\n", "Cache-Control: no-cache\r\n");
+}
+
 sub serve {
   my ($c) = @_;
   binmode $c;
-  my ($method, $uri, $code) = ('-', '-', 0);
+  my ($method, $uri, $code, $quiet) = ('-', '-', 0, 0);
   eval {
     local $SIG{ALRM} = sub { die "timeout\n" };
     alarm 20;
     my $req = <$c>;
     die "empty\n" unless defined $req;
-    while (my $h = <$c>) { last if $h =~ /^\r?\n$/; }
-    alarm 0;
+    my %head;
+    while (my $h = <$c>) { last if $h =~ /^\r?\n$/; $head{ lc $1 } = $2 if $h =~ /^([\w-]+):\s*(.*?)\s*$/; }
     ($method, $uri) = $req =~ m{^([A-Z]+)\s+(\S+)\s+HTTP/\d\.\d};
     if (!defined $method) { $code = reply($c, 400, 'Bad Request'); return; }
+    if ($uri =~ m{^/log(?:\?|$)}) { $code = log_request($c, $method, \%head); $quiet = $code == 200; return; }
+    alarm 0;
     if ($method ne 'GET' && $method ne 'HEAD') { $code = reply($c, 405, 'Method Not Allowed', undef, "Allow: GET, HEAD\r\n"); return; }
     my $path = $uri;
     $path =~ s/[?#].*//s;
@@ -115,5 +145,6 @@ sub serve {
     $code = 200;
   };
   alarm 0;
+  return if $quiet;                        # the page asks every few seconds
   printf "%s %s %s\n", $method, $uri, ($code || ($@ ? 'ERR ' . ($@ =~ s/\s+$//r) : '-'));
 }

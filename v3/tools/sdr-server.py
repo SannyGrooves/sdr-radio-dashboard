@@ -7,21 +7,29 @@ Use this instead of "python -m http.server":
  - the browser checks for new files on every load, so an update never runs mixed with old scripts;
  - reachable from this computer only (127.0.0.1); hidden files and folder listings are refused.
 
-  python sdr-server.py [--port N] [--open] [--root FOLDER] [--quiet]
+  python sdr-server.py [log | nolog] [--port N] [--open] [--root FOLDER] [--quiet]
 Without --port the first free port from 8765 is used. --open starts Chrome, Edge or Chromium.
+'log' switches the event log on: the page then writes what happens to .run/console.log (for finding problems).
+It stays on for the next starts, until 'nolog'. Works on a console that is already running too.
 Needs Python 3.7 or newer, standard library only.
 """
 import argparse
 import hashlib
 import os
+import platform
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import urllib.request
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 FIRST_PORT = 8765
+LOG_MAX_BODY = 1000000      # one POST
+LOG_MAX_FILE = 5000000      # then console.log becomes console.log.1
+CONTROL = bytes(c for c in range(32) if c not in (9, 10)) + b'\x7f'      # no terminal control codes in the log
 TYPES = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8',
@@ -29,8 +37,39 @@ TYPES = {
 }
 
 
+class EventLog:
+    """.run/console.log, written only while .run/log-on exists (the same files as sdr-console.sh and sdr-server.pl)"""
+
+    def __init__(self, root):
+        self.dir = os.path.join(root, '.run')
+        self.file = os.path.join(self.dir, 'console.log')
+        self.flag = os.path.join(self.dir, 'log-on')
+        self.lock = threading.Lock()
+
+    def on(self):
+        return os.path.exists(self.flag)
+
+    def switch(self, on):
+        if on:
+            os.makedirs(self.dir, exist_ok=True)
+            open(self.flag, 'w').close()
+        elif self.on():
+            os.remove(self.flag)
+        self.write(('%s [server] log %s; %s; Python %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S%z'), 'on' if on else 'off', platform.platform(), platform.python_version())).encode())
+
+    def write(self, data):
+        if not os.path.isdir(self.dir):
+            return
+        with self.lock:
+            if os.path.isfile(self.file) and os.path.getsize(self.file) > LOG_MAX_FILE:
+                os.replace(self.file, self.file + '.1')
+            with open(self.file, 'ab') as f:
+                f.write(data.translate(None, CONTROL))
+
+
 class Handler(SimpleHTTPRequestHandler):
     app_id = ''
+    log = None
     quiet = False
 
     def guess_type(self, path):
@@ -41,6 +80,45 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('X-SDR-Console', self.app_id)
         super().end_headers()
+
+    def log_state(self):
+        body = b'on\n' if self.log.on() else b'off\n'
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/plain; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def is_log(self):
+        return self.path.split('?')[0] == '/log'
+
+    def do_GET(self):
+        if self.is_log():
+            self.log_state()
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        length = self.headers.get('Content-Length', '')
+        if not self.is_log():
+            self.send_error(405)
+        elif not self.headers.get('X-SDR-Log'):      # keeps other web sites out: a browser refuses to send it to another origin
+            self.send_error(403)
+        elif not (length.isascii() and length.isdigit()) or int(length) > LOG_MAX_BODY:
+            self.send_error(413)
+        else:
+            data = self.rfile.read(int(length))
+            try:
+                if self.log.on():
+                    self.log.write(data)
+            except OSError as e:
+                self.send_error(500, 'Cannot write the log: %s' % e.strerror)
+                return
+            self.log_state()
+
+    def log_request(self, code='-', size='-'):
+        if not (self.is_log() and code == 200):      # the page asks every few seconds
+            super().log_request(code, size)
 
     def send_head(self):
         local = os.path.relpath(self.translate_path(self.path), self.directory)
@@ -103,6 +181,7 @@ def open_browser(url):
 
 def main():
     ap = argparse.ArgumentParser(description='Local web server for the SDR console')
+    ap.add_argument('action', nargs='?', choices=['log', 'nolog'], help='switch the event log on or off')
     ap.add_argument('--port', type=int)
     ap.add_argument('--root', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
     ap.add_argument('--open', action='store_true')
@@ -115,6 +194,11 @@ def main():
         sys.exit('index.html not found in ' + root)
     Handler.app_id = hashlib.sha256(root.encode('utf-8', 'surrogatepass')).hexdigest()[:16]
     Handler.quiet = a.quiet
+    Handler.log = EventLog(root)
+    if a.action:
+        Handler.log.switch(a.action == 'log')
+    if Handler.log.on():
+        print('Event log is on: ' + Handler.log.file)
 
     def handler(*args, **kw):
         return Handler(*args, directory=root, **kw)
@@ -124,7 +208,7 @@ def main():
         url = 'http://localhost:%d/index.html' % port
         if already_running(port, Handler.app_id):
             print('Already running: ' + url)
-            if a.open:
+            if a.open and not a.action:      # an open console notices the log switch by itself
                 open_browser(url)
             return
         try:

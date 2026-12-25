@@ -6,6 +6,7 @@
  * Runs the same RtlSource as the main-thread fallback; RtlUsb (source-rtl.js) is its remote control.
  *   in:   { id, op, args }                    out:  { id, val } | { id, err }
  *   out:  { ev, arg, st } for the RtlSource events ('tuned', 'lost', 'error', 'stats')
+ *   out:  { log, args } warnings and errors, for the log of the page (log.js)
  * ========================================================================= */
 if (/[?&]mock=/.test(self.location.search)) importScripts('../test/mock-usb.js');     // test only
 importScripts('source-sim.js', 'source-rtl.js');
@@ -15,6 +16,8 @@ const snap = () => ({ state: R.state, rate: R.rate, center: R.center, tunerName:
 const packErr = e => ({ name: e && e.name || 'Error', message: String(e && e.message || e), stage: e && e.stage, type: e && e.type,
   cause: e && e.cause ? String(e.cause.message || e.cause) : undefined });
 for (const ev of ['tuned', 'lost', 'error', 'stats']) R.on(ev, a => self.postMessage({ ev, arg: ev === 'error' ? packErr(a) : a, st: snap() }));
+
+for (const k of ['warn', 'error']) { const real = console[k]; console[k] = (...a) => { real.apply(console, a); self.postMessage({ log: k === 'error' ? 'fout' : 'let op', args: a.map(x => x instanceof Error ? packErr(x) : String(x)) }); }; }
 
 /* the page asked the user for permission; here the same device is found again with getDevices() */
 let found = null;
