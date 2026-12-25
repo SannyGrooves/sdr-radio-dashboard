@@ -126,6 +126,15 @@ await run('rtl', async p => {      // like turning the filter control: every wid
   }
   check('sound stays on at every filter width and mode', !bad.length, bad.slice(0, 5));
 });
+{ // signal processing must start every time: on Apple silicon it hung in about half of the page loads
+  const page = await (await browser.newContext()).newPage(), bad = [];
+  for (let i = 0; i < 16; i++) {
+    await page.goto(url); await page.waitForTimeout(2500);
+    const r = await page.evaluate(() => ({ pong: Math.round(performance.now() - DSP.pong), meter: Math.round(performance.now() - M.at), restarts: DSP.restarts }));
+    if (r.pong > 1500 || r.meter > 1000 || r.restarts) bad.push([i, r]);
+  }
+  check('signal processing keeps running in 16 of 16 page loads', !bad.length, bad); await page.context().close();
+}
 { // the worker file cannot be loaded at first (server restarting)
   const page = await (await browser.newContext()).newPage(); let n = 0;
   await page.route('**/dsp-worker.js', r => ++n <= 2 ? r.abort() : r.continue());

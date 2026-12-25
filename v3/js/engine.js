@@ -97,8 +97,11 @@ class HalfBand {
     const wr = this.wr, wi = this.wi, T = HB_TAPS, nt = T.length - 1, c0 = T[nt], half = H / 2;
     wr.set(this.hr, 0); wi.set(this.hi, 0);
     for (let i = 0; i < n; i++) { wr[H + i] = xr[i]; wi[H + i] = xi[i]; }
-    let m = 0;
-    for (let i = this.phase; i < n; i += 2) {
+    // Count the outputs, do not write this as 'for (i = phase; i < n; i += 2)': on Apple silicon Chrome 159 often
+    // never left that loop once it had optimised it (not with --no-maglev or --no-turbofan), and all sound stopped.
+    const no = (n - this.phase + 1) >> 1, i0 = this.phase; let m = 0;
+    for (let q = 0; q < no; q++) {
+      const i = i0 + 2 * q;
       const c = i + half;                                   // centre of the window that ends at input i
       let sr = c0 * wr[c], si = c0 * wi[c];
       for (let j = 0, k = 1; j < nt; j++, k += 2) { const t = T[j]; sr += t * (wr[c - k] + wr[c + k]); si += t * (wi[c - k] + wi[c + k]); }
