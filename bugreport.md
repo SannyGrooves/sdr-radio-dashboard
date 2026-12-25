@@ -173,12 +173,20 @@ The file stays on your computer. It holds the browser version and tuned frequenc
 ## Update: dongle connected, but "geen samples"
 
 - A report from the Mac: 1697 blocks dropped, "gemeten 0", SNR 0. The dongle delivered samples all the time, but
-  `dsp-worker.js` (signal processing) had not produced a single result. **Why it stopped is not known yet.**
+  `dsp-worker.js` (signal processing) had not produced a single result. The cause is in the next section.
 - The console now checks every second whether signal processing answers. If it does not for 4 seconds, or could not be
   loaded, it is replaced and connected again to the dongle, the simulation and the sound. After 6 failed tries it asks for a reload.
 - The message no longer tells you to re-plug a dongle that works, and the sample rate is no longer lowered for this.
 - The report has a line "verwerking" (last answer, restarts, queue).
 - The sound check points out AM, SSB and so on in the FM broadcast band (87.5 to 108 MHz), with a button to WFM.
+
+## Update: why signal processing stopped (Mac with Apple silicon)
+
+- Measured on the user's Mac with Chrome 159, a copy of the console and the simulation: signal processing hung in 8 of 16 page
+  loads, always in the 2:1 decimation loop (`HalfBand.process` in `engine.js`). It then used a full core and never answered.
+- With Chrome's `--no-maglev` or `--no-turbofan` it hung in 0 of 16. The JavaScript itself is correct, so a fault in Chrome's
+  optimising compiler is the likely cause. That is a conclusion from these tests, not confirmed by Google.
+- **Fix:** the loop is written differently, with the same result. With that change it hung in 0 of 40 page loads on the same Mac.
 
 ## Update: no sound after changing the filter width
 
