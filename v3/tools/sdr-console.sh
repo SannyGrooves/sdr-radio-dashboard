@@ -1,0 +1,377 @@
+#!/bin/bash
+# =============================================================================
+# sdr-console.sh - run the IC-R8600 SDR console on a local web server (macOS).
+#
+# Works with the bash 3.2 that every macOS ships, on Catalina (10.15), Big Sur (11),
+# Monterey (12), Ventura (13), Sonoma (14), Sequoia (15) and Tahoe (26).
+#
+# Usage:  sdr-console <command> [options]          (installed by install-mac.sh)
+#    or:  bash tools/sdr-console.sh <command> [options]
+#
+# Commands:
+#   start     start the server in the background and open Chrome/Edge
+#   run       start in the foreground (Ctrl+C or closing the window stops it)
+#   stop      stop the server            restart   stop + start
+#   status    show whether it runs, URL, backend and PID
+#   open      open the console in the browser (starts the server if needed)
+#   log       show the last lines of the server log
+#   doctor    check macOS, browsers, server backends, permissions and the RTL-SDR dongle
+#   fix       repair permissions: execute bits, quarantine flags, ownership, line endings
+#   uninstall remove an installed copy (see install-mac.sh --uninstall)
+# Options:
+#   --port N      use this port (default: first free port from 8765)
+#   --no-browser  do not open a browser          --yes   answer yes to questions
+#   --quiet       less output                    --no-sudo  never ask for sudo
+# Environment:
+#   SDR_SERVER=perl|python|ruby   force a server backend (default: perl, then python3, then ruby)
+#
+# The server listens on 127.0.0.1 only: the console is not reachable from the network.
+# =============================================================================
+set -u
+
+SELF="${BASH_SOURCE[0]}"
+TOOLS_DIR="$(cd "$(dirname "$SELF")" && pwd -P)"
+APP_DIR="$(cd "$TOOLS_DIR/.." && pwd -P)"
+RUN_DIR="$APP_DIR/.run"
+PID_FILE="$RUN_DIR/server.pid"
+PORT_FILE="$RUN_DIR/port"
+BACKEND_FILE="$RUN_DIR/backend"
+LOG_FILE="$RUN_DIR/server.log"
+DEFAULT_PORT=8765
+
+QUIET=0; ASSUME_YES=0; NO_BROWSER=0; NO_SUDO=0; WANT_PORT=""
+SRV_PID=""
+
+say()  { [ "$QUIET" = 1 ] || printf '%s\n' "$*"; }
+info() { printf '%s\n' "$*"; }
+warn() { printf 'Warning: %s\n' "$*" >&2; }
+die()  { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+has_cr() { [ "$(LC_ALL=C tr -dc '\r' < "$1" 2>/dev/null | wc -c | tr -d ' ')" != "0" ]; }   # CRLF line endings?
+is_mac() { [ "$(uname -s 2>/dev/null)" = "Darwin" ]; }
+mac_version() { sw_vers -productVersion 2>/dev/null || echo "unknown"; }
+mac_name() {
+  case "$1" in
+    10.15*) echo "Catalina" ;;
+    10.*)   echo "older than Catalina (not supported)" ;;
+    11*)    echo "Big Sur" ;;
+    12*)    echo "Monterey" ;;
+    13*)    echo "Ventura" ;;
+    14*)    echo "Sonoma" ;;
+    15*)    echo "Sequoia" ;;
+    26*)    echo "Tahoe" ;;
+    *)      echo "macOS $1" ;;
+  esac
+}
+
+confirm() {   # confirm "question" -> 0 = yes
+  [ "$ASSUME_YES" = 1 ] && return 0
+  [ -t 0 ] || return 1
+  local a; read -r -p "$1 [y/N] " a
+  case "$a" in y|Y|yes|YES|j|J|ja) return 0 ;; *) return 1 ;; esac
+}
+
+ensure_run_dir() {
+  mkdir -p "$RUN_DIR" 2>/dev/null || die "cannot create $RUN_DIR - run: sdr-console fix"
+  [ -w "$RUN_DIR" ] || die "$RUN_DIR is not writable - run: sdr-console fix"
+}
+
+# ---------------------------------------------------------------- server backends
+find_perl() {
+  local p
+  for p in /usr/bin/perl "$(command -v perl 2>/dev/null)"; do
+    [ -n "$p" ] && [ -x "$p" ] && "$p" -MIO::Socket::INET -MCwd -MPOSIX -e1 >/dev/null 2>&1 && { echo "$p"; return 0; }
+  done
+  return 1
+}
+find_python() {
+  local p
+  for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
+    [ -x "$p" ] && { echo "$p"; return 0; }
+  done
+  # /usr/bin/python3 is only a stub that offers to install the Command Line Tools when they are missing
+  if [ -x /usr/bin/python3 ] && { ! is_mac || xcode-select -p >/dev/null 2>&1; }; then echo /usr/bin/python3; return 0; fi
+  if ! is_mac; then p="$(command -v python3 2>/dev/null)" && [ -n "$p" ] && { echo "$p"; return 0; }; fi
+  return 1
+}
+find_ruby() {
+  local p
+  for p in /usr/bin/ruby "$(command -v ruby 2>/dev/null)"; do
+    [ -n "$p" ] && [ -x "$p" ] && "$p" -rwebrick -e1 >/dev/null 2>&1 && { echo "$p"; return 0; }
+  done
+  return 1
+}
+choose_backend() {   # prints "kind path"
+  local order="perl python ruby" k b
+  case "${SDR_SERVER:-}" in perl|python|ruby) order="$SDR_SERVER $order" ;; esac
+  for k in $order; do
+    case "$k" in
+      perl)   b="$(find_perl)"   && { echo "perl $b";   return 0; } ;;
+      python) b="$(find_python)" && { echo "python $b"; return 0; } ;;
+      ruby)   b="$(find_ruby)"   && { echo "ruby $b";   return 0; } ;;
+    esac
+  done
+  return 1
+}
+start_backend() {   # kind bin port -> SRV_PID
+  local kind="$1" bin="$2" port="$3"
+  case "$kind" in
+    perl)   nohup "$bin" "$TOOLS_DIR/sdr-server.pl" "$APP_DIR" "$port" 127.0.0.1 >>"$LOG_FILE" 2>&1 & ;;
+    python) ( cd "$APP_DIR" && exec nohup "$bin" -m http.server "$port" --bind 127.0.0.1 ) >>"$LOG_FILE" 2>&1 & ;;
+    ruby)   ( cd "$APP_DIR" && exec nohup "$bin" -run -e httpd -- --port="$port" --bind-address=127.0.0.1 . ) >>"$LOG_FILE" 2>&1 & ;;
+    *) return 1 ;;
+  esac
+  SRV_PID=$!
+}
+
+port_busy() {
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1 && return 0
+  fi
+  curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$1/" >/dev/null 2>&1 && return 0
+  return 1
+}
+wait_ready() {   # port pid
+  local i=0
+  while [ $i -lt 60 ]; do
+    kill -0 "$2" 2>/dev/null || return 1
+    curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$1/index.html" && return 0
+    sleep 0.2; i=$((i + 1))
+  done
+  return 1
+}
+
+pid_is_ours() {   # the PID in the pid file still belongs to our server?
+  local pid="$1" cmd
+  kill -0 "$pid" 2>/dev/null || return 1
+  cmd="$(ps -p "$pid" -o command= 2>/dev/null)" || return 0       # ps without -o support: trust the pid file
+  [ -z "$cmd" ] && return 0
+  case "$cmd" in *sdr-server.pl*|*http.server*|*httpd*|*perl*|*python*|*ruby*) return 0 ;; esac
+  return 1
+}
+server_running() {
+  [ -f "$PID_FILE" ] || return 1
+  local pid; pid="$(cat "$PID_FILE" 2>/dev/null)"
+  [ -n "$pid" ] && pid_is_ours "$pid"
+}
+current_url() { echo "http://localhost:$(cat "$PORT_FILE" 2>/dev/null || echo "$DEFAULT_PORT")/index.html"; }
+
+# ---------------------------------------------------------------- browser
+open_browser() {
+  local url="$1" app
+  [ "$NO_BROWSER" = 1 ] && return 0
+  if ! is_mac; then say "Open $url in Chrome or Edge."; return 0; fi
+  for app in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium" "Google Chrome Canary" "Vivaldi" "Opera"; do
+    if open -Ra "$app" >/dev/null 2>&1; then
+      open -a "$app" "$url" >/dev/null 2>&1 && { say "Opened in $app."; return 0; }
+    fi
+  done
+  open "$url" >/dev/null 2>&1
+  warn "Chrome or Edge not found. Safari and Firefox have no WebUSB: the console runs as a simulation only."
+  warn "Install Google Chrome or Microsoft Edge to use an RTL-SDR dongle."
+}
+
+# ---------------------------------------------------------------- permissions
+fix_permissions() {
+  local dir="$1" me foreign f n=0
+  me="$(id -un)"
+  # 1. ownership (an earlier 'sudo' install leaves root-owned files that cannot be updated)
+  foreign="$(find "$dir" ! -user "$me" -print 2>/dev/null | head -n 1)"
+  if [ -n "$foreign" ]; then
+    warn "Some files are not owned by $me (e.g. $foreign), probably from an earlier install with sudo."
+    if [ "$NO_SUDO" = 1 ]; then
+      warn "Fix it with:  sudo chown -R $me \"$dir\""
+    elif confirm "Fix the ownership now with: sudo chown -R $me \"$dir\" ?"; then
+      sudo chown -R "$me" "$dir" && say "Ownership fixed." || warn "chown failed."
+    else
+      warn "Ownership not changed. Fix it later with:  sudo chown -R $me \"$dir\""
+    fi
+  fi
+  # 2. modes: owner read/write (+x on folders), others read-only
+  chmod -R u+rwX,go+rX,go-w "$dir" 2>/dev/null || warn "chmod could not change every file in $dir"
+  # 3. executable scripts (zip files and some downloads lose the execute bit)
+  for f in "$dir"/*.command "$dir"/*.sh "$dir"/tools/*.sh "$dir"/tools/*.pl; do
+    [ -f "$f" ] || continue
+    # 4. CRLF line endings break scripts ("bad interpreter: /bin/bash^M")
+    if has_cr "$f"; then
+      if tr -d '\r' < "$f" > "$f.sdr-tmp" 2>/dev/null && cat "$f.sdr-tmp" > "$f"; then say "Line endings fixed: ${f#$dir/}"; fi
+      rm -f "$f.sdr-tmp"
+    fi
+    if [ ! -x "$f" ]; then chmod 755 "$f" 2>/dev/null && n=$((n + 1)); else chmod 755 "$f" 2>/dev/null; fi
+  done
+  [ $n -gt 0 ] && say "Execute permission restored on $n script(s)."
+  # 5. Gatekeeper quarantine flag from the download (blocks double-clicking start-mac.command)
+  if is_mac && command -v xattr >/dev/null 2>&1; then
+    if xattr -r -p com.apple.quarantine "$dir" 2>/dev/null | grep -q .; then
+      xattr -r -d com.apple.quarantine "$dir" 2>/dev/null
+      say "Quarantine flag removed (Gatekeeper will no longer block start-mac.command)."
+    fi
+  fi
+  # 6. runtime folder
+  mkdir -p "$dir/.run" 2>/dev/null && chmod 755 "$dir/.run" 2>/dev/null
+  [ -w "$dir/.run" ] || warn "$dir/.run is not writable."
+  return 0
+}
+
+# ---------------------------------------------------------------- commands
+do_start() {   # fg | bg
+  local mode="$1" kind bin port tries=0 last url
+  ensure_run_dir
+  if server_running; then
+    url="$(current_url)"
+    say "Already running: $url"
+    open_browser "$url"
+    [ "$mode" = fg ] || return 0
+    say "The server runs in the background; stop it with: sdr-console stop"
+    return 0
+  fi
+  rm -f "$PID_FILE" "$PORT_FILE"
+  local b; b="$(choose_backend)" || die "no web server found. Perl ships with every macOS; if it is missing, install the Command Line Tools: xcode-select --install"
+  kind="${b%% *}"; bin="${b#* }"
+  port="${WANT_PORT:-$DEFAULT_PORT}"; last=$((port + 40)); [ -n "$WANT_PORT" ] && last=$port
+  SRV_PID=""
+  while [ "$port" -le "$last" ]; do
+    if ! port_busy "$port"; then
+      start_backend "$kind" "$bin" "$port"
+      if wait_ready "$port" "$SRV_PID"; then break; fi
+      kill "$SRV_PID" 2>/dev/null; SRV_PID=""
+    fi
+    port=$((port + 1)); tries=$((tries + 1))
+  done
+  if [ -z "$SRV_PID" ]; then
+    [ -n "$WANT_PORT" ] && die "port $WANT_PORT is in use or the server did not start (see: sdr-console log)"
+    die "the server did not start (see: sdr-console log)"
+  fi
+  echo "$SRV_PID" > "$PID_FILE"; echo "$port" > "$PORT_FILE"; echo "$kind $bin" > "$BACKEND_FILE"
+  url="http://localhost:$port/index.html"
+  info "IC-R8600 SDR console running: $url"
+  say  "  folder:  $APP_DIR"
+  say  "  server:  $kind ($bin), 127.0.0.1:$port only, PID $SRV_PID"
+  open_browser "$url"
+  if [ "$mode" = fg ]; then
+    trap 'kill "$SRV_PID" 2>/dev/null; rm -f "$PID_FILE" "$PORT_FILE"; echo; echo "Server stopped."; exit 0' INT TERM HUP
+    say ""
+    say "Close this window or press Ctrl+C to stop the server."
+    wait "$SRV_PID"
+    rm -f "$PID_FILE" "$PORT_FILE"
+  else
+    say "Stop it with: sdr-console stop"
+  fi
+}
+
+do_stop() {
+  if ! server_running; then rm -f "$PID_FILE" "$PORT_FILE"; say "Not running."; return 0; fi
+  local pid i=0; pid="$(cat "$PID_FILE")"
+  kill "$pid" 2>/dev/null
+  while kill -0 "$pid" 2>/dev/null && [ $i -lt 15 ]; do sleep 0.2; i=$((i + 1)); done
+  kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null
+  rm -f "$PID_FILE" "$PORT_FILE"
+  say "Server stopped (PID $pid)."
+}
+
+do_status() {
+  if server_running; then
+    local code; code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$(current_url)" 2>/dev/null)"
+    info "Running: $(current_url)  (PID $(cat "$PID_FILE"), $(cat "$BACKEND_FILE" 2>/dev/null), HTTP ${code:-?})"
+    return 0
+  fi
+  info "Not running. Start it with: sdr-console start"
+  return 3
+}
+
+do_doctor() {
+  local v me f q ok=1 b
+  me="$(id -un)"
+  info "== System"
+  if is_mac; then
+    v="$(mac_version)"
+    info "  macOS $v ($(mac_name "$v")), $(uname -m)$( [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ] && echo ', via Rosetta')"
+    case "$v" in 10.1[0-4]*|10.[0-9]) warn "macOS older than Catalina is not supported."; ok=0 ;; esac
+  else
+    info "  $(uname -s) (not macOS: browser and permission checks are skipped)"
+  fi
+  info "  bash $BASH_VERSION, user $me"
+  info "== Web server backends (first one is used)"
+  b="$(find_perl)"   && info "  perl:    $b ($("$b" -e 'printf "%vd", $^V'))" || info "  perl:    not found"
+  b="$(find_python)" && info "  python3: $b ($("$b" -c 'import sys;print(sys.version.split()[0])' 2>/dev/null))" || info "  python3: not usable (needs Command Line Tools or Homebrew)"
+  b="$(find_ruby)"   && info "  ruby:    $b" || info "  ruby:    not usable"
+  choose_backend >/dev/null || { warn "No usable backend. Run: xcode-select --install"; ok=0; }
+  if is_mac; then
+    info "== Browsers with WebUSB"
+    local app found=0 plist ver
+    for app in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium"; do
+      if open -Ra "$app" >/dev/null 2>&1; then
+        plist=""
+        for d in "/Applications/$app.app" "$HOME/Applications/$app.app"; do [ -f "$d/Contents/Info.plist" ] && plist="$d/Contents/Info"; done
+        ver=""; [ -n "$plist" ] && ver="$(defaults read "$plist" CFBundleShortVersionString 2>/dev/null)"
+        info "  $app ${ver:+$ver}"; found=1
+      fi
+    done
+    [ $found = 1 ] || { warn "No Chrome/Edge/Brave/Chromium: only the simulation works (Safari has no WebUSB)."; ok=0; }
+  fi
+  info "== Files in $APP_DIR"
+  for f in index.html js/app.js js/source-rtl.js js/vendor/webrtlsdr.js tools/sdr-server.pl; do
+    [ -r "$APP_DIR/$f" ] || { warn "missing or unreadable: $f"; ok=0; }
+  done
+  for f in "$APP_DIR"/start-mac.command "$APP_DIR"/install-mac.sh "$TOOLS_DIR"/sdr-console.sh "$TOOLS_DIR"/sdr-server.pl; do
+    [ -f "$f" ] || continue
+    [ -x "$f" ] || { warn "not executable: ${f#$APP_DIR/}  (fix: sdr-console fix)"; ok=0; }
+    has_cr "$f" && { warn "Windows line endings in ${f#$APP_DIR/}  (fix: sdr-console fix)"; ok=0; }
+  done
+  if [ -n "$(find "$APP_DIR" ! -user "$me" -print 2>/dev/null | head -n 1)" ]; then warn "files owned by another user (fix: sdr-console fix)"; ok=0; fi
+  if is_mac && command -v xattr >/dev/null 2>&1; then
+    q="$(xattr -r -p com.apple.quarantine "$APP_DIR" 2>/dev/null | head -n 1)"
+    [ -n "$q" ] && { warn "quarantine flag present: Gatekeeper may block start-mac.command (fix: sdr-console fix)"; ok=0; }
+  fi
+  info "== Server"
+  do_status >/dev/null && info "  running: $(current_url)" || info "  not running"
+  info "== RTL-SDR dongle"
+  if is_mac && command -v ioreg >/dev/null 2>&1; then
+    if ioreg -p IOUSB -l -w0 2>/dev/null | grep -E '"idVendor" = 3034' >/dev/null && ioreg -p IOUSB -l -w0 2>/dev/null | grep -E '"idProduct" = (10290|10296)' >/dev/null; then
+      info "  RTL2832U found (USB 0bda:2832/2838). No driver needed on macOS."
+    else
+      info "  no RTL2832U dongle found on USB (plug it in; on Apple silicon answer 'Allow' to the accessory prompt)"
+    fi
+    b="$(pgrep -lif 'rtl_tcp|rtl_fm|sdrpp|SDR\+\+|gqrx|CubicSDR|dump1090|SDRangel' 2>/dev/null | head -n 3)"
+    [ -n "$b" ] && warn "another SDR program may hold the dongle: $b"
+  else
+    info "  (USB check only on macOS)"
+  fi
+  [ $ok = 1 ] && info "== Everything looks fine." || info "== Some problems found (see warnings above)."
+  [ $ok = 1 ]
+}
+
+usage() { sed -n '2,30p' "$SELF" | sed 's/^# \{0,1\}//'; }
+
+# ---------------------------------------------------------------- main
+CMD="${1:-help}"; [ $# -gt 0 ] && shift
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --port) [ $# -ge 2 ] || die "--port needs a number"; WANT_PORT="$2"; shift ;;
+    --port=*) WANT_PORT="${1#--port=}" ;;
+    --no-browser) NO_BROWSER=1 ;;
+    --yes|-y) ASSUME_YES=1 ;;
+    --quiet|-q) QUIET=1 ;;
+    --no-sudo) NO_SUDO=1 ;;
+    *) die "unknown option: $1 (see: sdr-console help)" ;;
+  esac
+  shift
+done
+case "$WANT_PORT" in ''|*[!0-9]*) [ -z "$WANT_PORT" ] || die "invalid port: $WANT_PORT" ;; esac
+
+case "$CMD" in
+  start)     do_start bg ;;
+  run)       do_start fg ;;
+  stop)      do_stop ;;
+  restart)   do_stop; do_start bg ;;
+  status)    do_status ;;
+  open)      if server_running; then NO_BROWSER=0; open_browser "$(current_url)"; else do_start bg; fi ;;
+  log)       [ -f "$LOG_FILE" ] && tail -n 40 "$LOG_FILE" || info "No log yet." ;;
+  doctor)    do_doctor ;;
+  fix)       fix_permissions "$APP_DIR"; say "Permissions checked in $APP_DIR." ;;
+  uninstall) [ -f "$APP_DIR/install-mac.sh" ] || die "install-mac.sh not found in $APP_DIR"
+             exec /bin/bash "$APP_DIR/install-mac.sh" --uninstall --dir "$APP_DIR" $( [ "$ASSUME_YES" = 1 ] && echo --yes ) ;;
+  help|-h|--help) usage ;;
+  version|--version) echo "sdr-console (IC-R8600 SDR console v3)" ;;
+  *) die "unknown command: $CMD (see: sdr-console help)" ;;
+esac

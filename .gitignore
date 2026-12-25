@@ -5,3 +5,5 @@ v2/
 *.tmp
 .DS_Store
 Thumbs.db
+.run/
+.sdr-console-install

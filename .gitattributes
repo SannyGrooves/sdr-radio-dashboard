@@ -4,3 +4,4 @@
 *.webp binary
 *.png binary
 *.zip binary
+*.pl text eol=lf

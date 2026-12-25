@@ -41,26 +41,76 @@ small local web server described below, not by double-clicking `index.html`.
 
 ---
 
-## macOS (Sequoia 15 and newer)
+## macOS (Catalina 10.15, Big Sur, Monterey, Ventura, Sonoma, Sequoia, Tahoe)
 
-1. Download the repo (**Code › Download ZIP**) and unzip it, or `git clone` it.
-2. Open the `v3` folder and double-click **`start-mac.command`**.
-   It starts a web server reachable only from this Mac (`127.0.0.1`, first free port from 8765) and
-   opens the console in Chrome or Edge.
-3. **First time only (Gatekeeper):** if macOS says the file *cannot be opened*, click **Done**, then go to
-   **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to
-   `start-mac.command`. (Control-click › Open no longer works for this on Sequoia.)
-   Alternative: open Terminal, type `bash ` (with a space), drag `start-mac.command` into the window and press Enter.
-4. Close the Terminal window (or press <kbd>Ctrl</kbd>+<kbd>C</kbd>) to stop the server.
+### Option A – command-line installer (recommended)
 
-The launcher uses `python3` from the Xcode Command Line Tools (or Homebrew) and falls back to the
-built-in Ruby. Without either it offers to install the tools (`xcode-select --install`).
-By hand, in the repo folder:
+Download the repo (**Code › Download ZIP**, then unzip) or clone it, open **Terminal** and run:
 
 ```bash
-python3 -m http.server 8765 --bind 127.0.0.1
+cd ~/Downloads/sdr-radio-dashboard-main/v3     # or wherever the v3 folder is
+bash install-mac.sh
+```
+
+Starting it with `bash` means it works even if the download lost the execute bits, and Gatekeeper
+does not get in the way. The installer:
+
+1. checks macOS and the package, and refuses to run with `sudo` (that causes permission problems later);
+2. copies the console to `~/Applications/SDR-Console` (an older install there is replaced);
+3. **fixes permissions automatically**: execute bits on the scripts, the Gatekeeper quarantine flag
+   from the download, Windows (CRLF) line endings, and – after asking – the ownership of files left by an
+   earlier `sudo` install;
+4. installs the command **`sdr-console`** in `~/.local/bin` and adds that folder to your PATH
+   (`~/.zprofile`; also `~/.bash_profile` if you use bash);
+5. starts a local web server on **127.0.0.1** only (first free port from 8765) and opens the console in
+   Chrome or Edge.
+
+No administrator rights are needed and nothing is downloaded. Options: `--dir PATH`, `--port N`,
+`--no-start`, `--no-browser`, `--no-path`, `--yes`, `--uninstall` (`bash install-mac.sh --help`).
+
+Afterwards, in a new Terminal window:
+
+| Command | What it does |
+|---|---|
+| `sdr-console start` | start the server in the background and open Chrome/Edge |
+| `sdr-console stop` / `restart` | stop / restart the server |
+| `sdr-console status` | is it running, on which URL, with which backend |
+| `sdr-console open` | open the console in the browser (starts the server if needed) |
+| `sdr-console doctor` | check macOS version, browsers, server backends, permissions and whether the RTL-SDR dongle is plugged in |
+| `sdr-console fix` | repair permissions again (execute bits, quarantine, ownership, line endings) |
+| `sdr-console log` | last lines of the server log |
+| `sdr-console uninstall` | remove the install folder, the command and the PATH lines |
+
+**Which web server?** The console needs a small local web server. Every macOS from Catalina to Tahoe
+ships Perl, so the console brings its own tiny server (`v3/tools/sdr-server.pl`, localhost only, correct
+MIME types for JavaScript modules and the AudioWorklet). If Perl is missing it uses `python3` (Command Line
+Tools or Homebrew) or the built-in Ruby. Force one with `SDR_SERVER=python sdr-console start`.
+
+### Option B – double-click, without installing
+
+Open the `v3` folder and double-click **`start-mac.command`**. It repairs the permissions in that folder,
+starts the same local server and opens Chrome or Edge. Close the Terminal window (or press
+<kbd>Ctrl</kbd>+<kbd>C</kbd>) to stop it.
+
+If macOS blocks the file the first time (downloaded from the internet):
+
+| macOS | How to open it the first time |
+|---|---|
+| Catalina, Big Sur, Monterey, Ventura, Sonoma | Control-click (right-click) `start-mac.command` › **Open** › **Open** |
+| Sequoia, Tahoe | click **Done**, then **System Settings › Privacy & Security**, scroll down, **Open Anyway** |
+| any version | Terminal: type `bash ` (with a space), drag `start-mac.command` into the window, press Enter |
+
+### Option C – by hand
+
+```bash
+cd sdr-radio-dashboard-main          # the folder that contains v3
+python3 -m http.server 8765 --bind 127.0.0.1     # or: perl v3/tools/sdr-server.pl . 8765
 # then open http://localhost:8765/v3/index.html in Chrome or Edge
 ```
+
+**Browsers on older macOS:** Google Chrome and Microsoft Edge no longer update on Catalina and Big Sur,
+but the last versions available there still support WebUSB. Safari and Firefox (any version) have no
+WebUSB: there the console runs as a simulation only.
 
 **RTL-SDR on a Mac:** no driver is needed. On Apple-silicon Macs, answer **Allow** when macOS asks
 *"Allow accessory to connect?"* (or set it in **System Settings › Privacy & Security › Allow accessories

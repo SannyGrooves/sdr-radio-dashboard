@@ -13,7 +13,13 @@ Instellingen worden alleen in `localStorage` van de browser bewaard.
 
 ### Starten
 
-**macOS (Sequoia 15):** dubbelklik `start-mac.command` in de map `v3`. Het script start een
+**macOS (Catalina 10.15 t/m Tahoe 26), installeren:** open Terminal in de map `v3` en typ
+`bash install-mac.sh`. Dat installeert naar `~/Applications/SDR-Console`, herstelt de rechten
+(uitvoerbaar, quarantaine-vlag, eigenaar, regeleinden), zet het commando `sdr-console`
+(`start`, `stop`, `status`, `open`, `doctor`, `fix`, `uninstall`) in `~/.local/bin` en start de console.
+De webserver is `tools/sdr-server.pl` (Perl zit in elke macOS); anders python3 of ruby.
+
+**macOS zonder installeren:** dubbelklik `start-mac.command` in de map `v3`. Het script start een
 webserver die alleen op deze Mac bereikbaar is (127.0.0.1, eerste vrije poort vanaf 8765) en opent
 de console in Chrome of Edge. Komt de zip van internet, dan blokkeert Gatekeeper het script de eerste
 keer: Systeeminstellingen → Privacy en beveiliging → **Open toch** (of in Terminal: `bash ` + het
@@ -63,7 +69,10 @@ IC-R8600 zijn merken van Icom Inc. Dit project is niet verbonden aan Icom.
 ```
 v3/
   index.html                  de console
-  start-mac.command           macOS-starter: lokale server (127.0.0.1) + Chrome/Edge openen
+  start-mac.command           macOS-starter (dubbelklik): rechten herstellen, lokale server, Chrome/Edge openen
+  install-mac.sh              macOS-installer (bash install-mac.sh): kopie, rechten, commando sdr-console, PATH
+  tools/sdr-console.sh        het commando sdr-console: start, stop, status, open, log, doctor, fix, uninstall
+  tools/sdr-server.pl         mini-webserver (alleen 127.0.0.1) in Perl, zit standaard in macOS
   handleiding.html            Nederlandse handleiding (met schermafbeeldingen)
   README.md                   dit bestand
   css/ic.css                  opmaak: paneel, dialogen, compacte weergave
@@ -104,7 +113,13 @@ in the browser's `localStorage`. The user interface is in Dutch.
 
 ### Running
 
-**macOS (Sequoia 15):** double-click `start-mac.command` in the `v3` folder. It starts a web server
+**macOS (Catalina 10.15 to Tahoe 26), install:** open Terminal in the `v3` folder and run
+`bash install-mac.sh`. It installs to `~/Applications/SDR-Console`, repairs permissions (execute bits,
+quarantine flag, ownership, line endings), adds the `sdr-console` command (`start`, `stop`, `status`,
+`open`, `doctor`, `fix`, `uninstall`) in `~/.local/bin` and starts the console. The web server is
+`tools/sdr-server.pl` (Perl ships with every macOS), with python3 or ruby as fallback.
+
+**macOS without installing:** double-click `start-mac.command` in the `v3` folder. It starts a web server
 reachable only from this Mac (127.0.0.1, first free port from 8765) and opens the console in Chrome or
 Edge. If the zip came from the internet, Gatekeeper blocks the script the first time: System Settings →
 Privacy & Security → **Open Anyway** (or in Terminal: type `bash `, drag the file in, press Enter).
@@ -151,7 +166,8 @@ IC-R8600 are trademarks of Icom Inc. This project is not affiliated with Icom.
 See the Dutch file list above. In short:
 - `index.html` is the console.
 - `handleiding.html` is the manual.
-- `start-mac.command` is the macOS launcher.
+- `start-mac.command` is the macOS double-click launcher; `install-mac.sh` the command-line installer;
+  `tools/sdr-console.sh` the `sdr-console` command and `tools/sdr-server.pl` the localhost web server.
 - `test/mock-usb.js` is a fake WebUSB RTL-SDR for testing, loaded only with `index.html?mock=...`.
 - `js/` holds the app, the two SignalSource implementations (SIM and RTL), the shared DSP
   worker and the vendored driver.
@@ -175,4 +191,4 @@ Getest in **headless Microsoft Edge op Windows** (geen echte hardware):
 - Foutgevallen: geen toegang (Zadig-stappen), bezet, geannuleerd, onbekende tuner, time-out, stall, babble, watchdog (geen samples), disconnect-event, Blog V4; geen WebUSB, onveilige verbinding, Permissions Policy.
 - Kalibratie van alle toetsen en knoppen op de foto (img/doc/kalibratie.webp).
 
-**Niet getest:** een echte RTL-SDR, echte Windows/Linux-driverstanden, Android, macOS (start-mac.command is alleen op syntaxis gecontroleerd met `bash -n`), Safari/Firefox (alleen de melding nagebootst) en Chrome buiten headless Edge.
+**Niet getest:** een echte RTL-SDR, echte Windows/Linux-driverstanden, Android, een echte Mac (install-mac.sh, sdr-console en start-mac.command zijn getest in een nagebootste macOS-shell op Windows met Git Bash 5 en Perl 5.42, niet met de bash 3.2 en Perl van macOS zelf; de Perl-server is wel met de echte console getest), Safari/Firefox (alleen de melding nagebootst) en Chrome buiten headless Edge.
