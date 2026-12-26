@@ -80,6 +80,12 @@
     <div class="chips" id="bandChips"></div>
   </section>
 
+  <section class="card">
+    <div class="cardhead"><h2>Voorinstellingen <small>kies een groep, daarna een frequentie &middot; vaag = buiten bereik van de huidige bron</small></h2></div>
+    <div class="chips" id="presetGroups"></div>
+    <div class="chips" id="presetList" hidden></div>
+  </section>
+
   <footer>
     <p>Bedieningspaneel en scherm zijn geïnspireerd op de Icom IC-R8600 (productfoto als achtergrond); dit is geen product van Icom. Met een RTL-SDR-dongle ontvang je echte signalen (24 – 1766 MHz, HF via direct sampling of de RTL-SDR Blog V4); zonder dongle zijn alle signalen synthetisch en in je browser gegenereerd. USB-driver: <a href="https://github.com/jtarrio/webrtlsdr">webrtlsdr</a> 3.0.7 (Apache-2.0), meegeleverd in <code>js/vendor/</code>.</p>
   </footer>
@@ -144,6 +150,7 @@
 <script src="js/rig.js"></script>
 <script src="js/mobile.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/presets.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
