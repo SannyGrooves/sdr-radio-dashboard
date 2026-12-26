@@ -12,6 +12,7 @@
 # - refuses paths outside the root, '..' and hidden files/folders (.run, .git, ...)
 # - /log: GET says 'on' or 'off'; POST appends the page's event log to .run/console.log, only while the
 #   file .run/log-on exists (sdr-console start log)
+# - /stations: GET and POST the stations stored in the console, kept in .run/stations.json
 # - one process per connection (fork), 20 s timeout per request
 # Exit codes: 0 normal, 2 bad arguments, 3 port could not be opened.
 # =============================================================================
@@ -41,7 +42,7 @@ my %MIME = (
   woff => 'font/woff', woff2 => 'font/woff2', wav => 'audio/wav', mp3 => 'audio/mpeg', zip => 'application/zip',
 );
 
-my $LOG_MAX_BODY = 1_000_000;              # one POST
+my $LOG_MAX_BODY = 1_000_000;              # one POST (log or stations)
 my $LOG_MAX_FILE = 5_000_000;              # then console.log becomes console.log.1
 
 my $srv = IO::Socket::INET->new(LocalAddr => $bind, LocalPort => $port, Proto => 'tcp',
@@ -99,6 +100,34 @@ sub log_request {
   return reply($c, 200, 'OK', $on ? "on\n" : "off\n", "Cache-Control: no-cache\r\n");
 }
 
+# the stations stored in the console: a JSON list, checked by the page when it reads it
+sub stations_request {
+  my ($c, $method, $head) = @_;
+  my $file = "$real_root/.run/stations.json";
+  my $fresh = "Cache-Control: no-cache\r\n";
+  if ($method eq 'POST') {
+    my $len = $head->{'content-length'} || '';
+    return reply($c, 403, 'Forbidden') unless $head->{'x-sdr-stations'};
+    return reply($c, 413, 'Payload Too Large') unless $len =~ /^\d{1,9}$/ && $len <= $LOG_MAX_BODY;
+    my ($body, $got) = ('', 0);
+    while ($got < $len) { my $n = read($c, $body, $len - $got, $got); last unless $n; $got += $n; }
+    return reply($c, 400, 'Bad Request') if $got != $len || $body !~ /^\s*\[.*\]\s*$/s;
+    mkdir "$real_root/.run";
+    my $fh;
+    if (!open($fh, '>:raw', "$file.$$") || !print($fh $body) || !close($fh) || !rename("$file.$$", $file)) {      # never half a file
+      unlink "$file.$$"; return reply($c, 500, 'Cannot write the stations');
+    }
+    return reply($c, 200, 'OK', '[]', $fresh);
+  }
+  return reply($c, 405, 'Method Not Allowed', undef, "Allow: GET, POST\r\n") if $method ne 'GET';
+  my $body = '[]';
+  if (-e $file) {
+    open(my $fh, '<:raw', $file) or return reply($c, 500, 'Cannot read the stations');
+    local $/; $body = <$fh>; close $fh;
+  }
+  return reply($c, 200, 'OK', $body, $fresh);
+}
+
 sub serve {
   my ($c) = @_;
   binmode $c;
@@ -113,6 +142,7 @@ sub serve {
     ($method, $uri) = $req =~ m{^([A-Z]+)\s+(\S+)\s+HTTP/\d\.\d};
     if (!defined $method) { $code = reply($c, 400, 'Bad Request'); return; }
     if ($uri =~ m{^/log(?:\?|$)}) { $code = log_request($c, $method, \%head); $quiet = $code == 200; return; }
+    if ($uri =~ m{^/stations(?:\?|$)}) { $code = stations_request($c, $method, \%head); return; }
     alarm 0;
     if ($method ne 'GET' && $method ne 'HEAD') { $code = reply($c, 405, 'Method Not Allowed', undef, "Allow: GET, HEAD\r\n"); return; }
     my $path = $uri;

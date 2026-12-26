@@ -9,7 +9,7 @@
 Een webconsole in de stijl van de Icom IC-R8600. Hij ontvangt echte signalen van een
 RTL-SDR-dongle via WebUSB, of draait als simulator zonder dongle. Alles is statisch
 (HTML/CSS/JS): geen build-stap, geen CDN; de lokale webserver levert bestanden en schrijft het logboek. Er verlaat geen data de browser.
-Instellingen worden alleen in `localStorage` van de browser bewaard.
+Instellingen worden alleen in `localStorage` van de browser bewaard, geheugens ook in `.run/stations.json` op je eigen computer.
 
 ### Starten
 
@@ -123,7 +123,8 @@ v3/
 
 Geen analytics, geen externe verzoeken, geen fonts of scripts van andere servers.
 Opgeslagen worden alleen instellingen, geheugenkanalen en de laatste bron, onder de sleutel
-`ic-r8600-sdr-console-v3` in `localStorage`.
+`ic-r8600-sdr-console-v3` in `localStorage`. De geheugenkanalen staan ook in `.run/stations.json` op je eigen computer
+(MENU › GEHEUGEN › *Zenders bewaren: SAVE LOCAL*).
 
 ---
 
@@ -131,8 +132,8 @@ Opgeslagen worden alleen instellingen, geheugenkanalen en de laatste bron, onder
 
 A web console styled after the Icom IC-R8600. It receives real signals from an RTL-SDR
 dongle over WebUSB, or runs as a simulator without one. Everything is static (HTML/CSS/JS):
-no build step, no CDN; the local web server serves files and writes the event log. No data leaves the browser. Settings are stored only
-in the browser's `localStorage`. The user interface is in Dutch.
+no build step, no CDN; the local web server serves files and writes the event log and the stored stations. No data leaves your computer.
+Settings are stored only in the browser's `localStorage`, memories also in `.run/stations.json`. The user interface is in Dutch.
 
 ### Running
 
@@ -213,7 +214,8 @@ See the Dutch file list above. In short:
 
 No analytics and no external requests: no fonts or scripts are loaded from other servers.
 Only settings, memory channels and the last source are stored, under the
-`ic-r8600-sdr-console-v3` key in `localStorage`.
+`ic-r8600-sdr-console-v3` key in `localStorage`. The memory channels are also kept in `.run/stations.json` on your own
+computer (MENU › GEHEUGEN › *Zenders bewaren: SAVE LOCAL*).
 
 ---
 

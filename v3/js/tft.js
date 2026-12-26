@@ -158,6 +158,7 @@ function menuItems(kind) {
   const OFFON = ['UIT', 'AAN'], rtl = SRC.kind === 'rtl', ri = RTL.info();
   const rateTxt = r => r >= 1e6 ? (r / 1e6).toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',') + ' MS/s' + (r > RTL_RATE_WARN ? ' !' : '') : (r / 1000) + ' kS/s';
   const I = {
+    msave: { ...opt('Zenders bewaren', ['UIT', 'SAVE LOCAL · ' + S.mems.length], () => S.memSave ? 1 : 0, i => memSetSave(!!i)), noDial: true },
     src: { n: 'Signaalbron', noDial: true, get: () => rtl ? 'RTL-SDR' : 'SIMULATIE', step: () => { menuClose(); if (rtl) useSim(true); else connectRtl(); } },
     dev: info('RTL-apparaat', () => ri.name || (rtl ? '?' : 'niet verbonden')),
     tuner: info('Tuner (gedetecteerd)', () => ri.tuner || '—'),
@@ -198,7 +199,7 @@ function menuItems(kind) {
     rst: { n: 'Standaardwaarden herstellen', get: () => 'tik ▶', step: () => { resetSettings(); } }
   };
   if (kind === 'quick') return [I.src, I.afil, I.ts, I.agc, I.nb, I.nr, I.notch, I.sql, rtl ? I.rgain : I.srate, I.de];
-  return [head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
+  return [head('GEHEUGEN'), I.msave, head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
     head('ONTVANGER'), I.afil, I.smode, I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
     head('SCOPE'), I.pal, I.spd, I.ref, I.rng, I.avg, I.lab,
     head('OVERIG'), I.clk, I.keys, I.beep, I.cal, I.rst];

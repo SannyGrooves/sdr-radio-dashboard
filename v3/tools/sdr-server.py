@@ -15,6 +15,7 @@ Needs Python 3.7 or newer, standard library only.
 """
 import argparse
 import hashlib
+import json
 import os
 import platform
 import shutil
@@ -27,7 +28,7 @@ import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 FIRST_PORT = 8765
-LOG_MAX_BODY = 1000000      # one POST
+LOG_MAX_BODY = 1000000      # one POST (log or stations)
 LOG_MAX_FILE = 5000000      # then console.log becomes console.log.1
 CONTROL = bytes(c for c in range(32) if c not in (9, 10)) + b'\x7f'      # no terminal control codes in the log
 TYPES = {
@@ -67,9 +68,32 @@ class EventLog:
                 f.write(data.translate(None, CONTROL))
 
 
+class Stations:
+    """.run/stations.json, the stations stored in the console (the same file as sdr-server.pl)"""
+
+    def __init__(self, root):
+        self.file = os.path.join(root, '.run', 'stations.json')
+        self.lock = threading.Lock()
+
+    def read(self):
+        try:
+            with self.lock, open(self.file, 'rb') as f:
+                return f.read()
+        except FileNotFoundError:
+            return b'[]'
+
+    def write(self, data):
+        with self.lock:
+            os.makedirs(os.path.dirname(self.file), exist_ok=True)
+            with open(self.file + '.tmp', 'wb') as f:
+                f.write(data)
+            os.replace(self.file + '.tmp', self.file)      # never half a file
+
+
 class Handler(SimpleHTTPRequestHandler):
     app_id = ''
     log = None
+    stations = None
     quiet = False
 
     def guess_type(self, path):
@@ -82,9 +106,11 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_state(self):
-        body = b'on\n' if self.log.on() else b'off\n'
+        self.reply(b'on\n' if self.log.on() else b'off\n', 'text/plain; charset=utf-8')
+
+    def reply(self, body, kind):
         self.send_response(200)
-        self.send_header('Content-Type', 'text/plain; charset=utf-8')
+        self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -92,20 +118,40 @@ class Handler(SimpleHTTPRequestHandler):
     def is_log(self):
         return self.path.split('?')[0] == '/log'
 
+    def is_stations(self):
+        return self.path.split('?')[0] == '/stations'
+
     def do_GET(self):
         if self.is_log():
             self.log_state()
+        elif self.is_stations():
+            try:
+                self.reply(self.stations.read(), 'application/json')
+            except OSError as e:
+                self.send_error(500, 'Cannot read the stations: %s' % e.strerror)
         else:
             super().do_GET()
 
     def do_POST(self):
         length = self.headers.get('Content-Length', '')
-        if not self.is_log():
+        if not self.is_log() and not self.is_stations():
             self.send_error(405)
-        elif not self.headers.get('X-SDR-Log'):      # keeps other web sites out: a browser refuses to send it to another origin
+        elif not self.headers.get('X-SDR-Log' if self.is_log() else 'X-SDR-Stations'):      # keeps other web sites out: a browser refuses to send it to another origin
             self.send_error(403)
         elif not (length.isascii() and length.isdigit()) or int(length) > LOG_MAX_BODY:
             self.send_error(413)
+        elif self.is_stations():
+            data = self.rfile.read(int(length))
+            try:
+                if not isinstance(json.loads(data), list):
+                    raise ValueError
+                self.stations.write(data)
+            except ValueError:
+                self.send_error(400)
+            except OSError as e:
+                self.send_error(500, 'Cannot write the stations: %s' % e.strerror)
+            else:
+                self.reply(b'[]', 'application/json')
         else:
             data = self.rfile.read(int(length))
             try:
@@ -195,6 +241,7 @@ def main():
     Handler.app_id = hashlib.sha256(root.encode('utf-8', 'surrogatepass')).hexdigest()[:16]
     Handler.quiet = a.quiet
     Handler.log = EventLog(root)
+    Handler.stations = Stations(root)
     if a.action:
         Handler.log.switch(a.action == 'log')
     if Handler.log.on():

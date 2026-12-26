@@ -60,7 +60,7 @@ function autoMode(f) {
   return p ? p[2] : b ? b.m : MODE_ELSE.find(([to]) => f < to)[1];
 }
 
-/* ---------- state (persisted in localStorage; nothing leaves the browser) ---------- */
+/* ---------- state (persisted in localStorage, stations also in .run/stations.json; nothing leaves this computer) ---------- */
 const DEF = {
   f: 100000, mode: 'wfm', dv: 'dstar', fil: 1, lo: 50, hi: 90000, cwW: 500, shift: 0, pitch: 600,
   vfoA: null, vfoB: null, act: 'A', memMode: false, memIdx: -1, mch: false, lock: false, ts: 100, tsAuto: true, fine: false,
@@ -73,17 +73,30 @@ const DEF = {
   ui: 'auto', region: 'scherm', wide: true
 };
 const S = JSON.parse(JSON.stringify(DEF));
-Object.assign(S, { power: false, dirtyUI: true, dirtyPar: true, clearWf: false, hold: false, oor: false, scan: 0, sleep: 0, plock: false, prioOn: false, prio: null, rtlBias: false });
+Object.assign(S, { power: false, dirtyUI: true, dirtyPar: true, clearWf: false, hold: false, oor: false, scan: 0, memSave: true, sleep: 0, plock: false, prioOn: false, prio: null, rtlBias: false });
 const SAVE_KEYS = Object.keys(DEF);
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY); if (!raw) return;
     const o = JSON.parse(raw);
     for (const k of SAVE_KEYS) if (o[k] !== undefined) S[k] = o[k];
+    S.mems = memClean(S.mems);
+    if (!(S.memIdx < S.mems.length)) S.memIdx = S.mems.length - 1;
+    if (!S.mems.length) S.memMode = false;
   } catch (e) { /* storage unavailable */ }
 }
 let saveT = 0;
-function saveNow() { try { const o = {}; for (const k of SAVE_KEYS) o[k] = S[k]; localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+/* false = the browser stores nothing (private window, storage blocked or full) */
+function saveNow() {
+  try {
+    const o = {}; let kept = [];
+    try { kept = memClean(JSON.parse(localStorage.getItem(STORE_KEY)).mems); } catch (e) { /* nothing stored yet, or damaged */ }
+    if (S.memSave) S.mems = memMerge(S.mems, kept);      // another tab may have stored stations meanwhile
+    for (const k of SAVE_KEYS) o[k] = S[k];
+    if (!S.memSave) o.mems = kept;
+    localStorage.setItem(STORE_KEY, JSON.stringify(o)); return true;
+  } catch (e) { return false; }
+}
 function saveState() { clearTimeout(saveT); saveT = setTimeout(saveNow, 400); }
 
 const SCENE = buildScene();
@@ -638,11 +651,45 @@ function tvView() {
   return { vs: sc.start, span: sc.span };
 }
 
-/* ---------- memories (20 channels per group) ---------- */
+/* ---------- memories (20 channels per group) ----------
+ * MENU 'Zenders bewaren' = SAVE LOCAL (on at every start): stored in the browser and, through the local server, in
+ * .run/stations.json. The browser's copy belongs to one address; the file also survives another port or browser.
+ * Stations are only ever added, so copies are joined and never replaced by a shorter list. */
+const memKey = m => [m.f, m.mode, m.dv, m.fil, m.lo, m.hi, m.cwW, m.shift].join();
+function memClean(list) { return Array.isArray(list) ? list.filter(m => m && Number.isFinite(m.f) && MODE_NAME[m.mode] && Number.isFinite(m.lo) && Number.isFinite(m.hi)) : []; }
+function memMerge(a, b) { const have = new Set(a.map(memKey)); return a.concat(b.filter(m => !have.has(memKey(m)))); }
+let memSyncing = null, memAgain = false;
+/* false = no file: another web server (GitHub Pages), or the server is stopped; the next save or page load tries again */
+async function memSyncOnce() {
+  try {
+    const r = await fetch('stations', { cache: 'no-store' }), got = r.ok ? await r.json() : null;
+    if (!Array.isArray(got) || !S.memSave) return false;
+    const file = memClean(got), n = S.mems.length;
+    S.mems = memMerge(S.mems, file);
+    if (S.mems.length > n) { S.dirtyUI = true; saveNow(); }
+    if (S.mems.length === file.length) return true;
+    return (await fetch('stations', { method: 'POST', headers: { 'X-SDR-Stations': '1' }, body: JSON.stringify(S.mems) })).ok;
+  } catch (e) { return false; }
+}
+function memSync() {      // one at a time; a station stored meanwhile goes in the next round
+  if (memSyncing) { memAgain = true; return memSyncing; }
+  memSyncing = (async () => { let ok; do { memAgain = false; ok = await memSyncOnce(); } while (memAgain); memSyncing = null; return ok; })();
+  return memSyncing;
+}
+/* store at once, not after the usual delay; says so when neither place works */
+async function memSaveAll() {
+  const kept = saveNow(), file = await memSync();
+  if (S.memSave && !kept && !file) toast('Let op: zenders kunnen hier niet worden bewaard; na sluiten zijn ze weg', 5000);
+}
+function memSetSave(on) {
+  S.memSave = on; if (on) memSaveAll();
+  toast(on ? 'SAVE LOCAL: zenders worden automatisch bewaard' : 'Nieuwe zenders worden niet bewaard, tot je SAVE LOCAL aanzet of de console opnieuw opent', 4000);
+}
 function memRecall(i) { const m = S.mems[i]; if (!m) return; S.memIdx = i; recall(m); S.memMode = true; pushParams(); }
 function memStore() {
   const m = snapshot(); S.mems.push(m); S.memIdx = S.mems.length - 1; pushParams();
-  toast('Opgeslagen in geheugen ' + String(Math.floor(S.memIdx / 20) + 1).padStart(2, '0') + '-' + String(S.memIdx % 20 + 1).padStart(2, '0'));
+  toast((S.memSave ? 'Opgeslagen in geheugen ' : 'Tijdelijk (SAVE LOCAL uit) in geheugen ') + memLabel().join('-'));
+  if (S.memSave) memSaveAll();
 }
 function memStep(dir) {
   if (!S.mems.length) { toast('Geen geheugens opgeslagen (MW = opslaan)'); return; }
@@ -894,6 +941,7 @@ function init() {
   $('#ccSim').addEventListener('click', () => { audioStart(); useSim(true); cardClose(); });
   $('#ccClose').addEventListener('click', cardClose);
   initSound();
+  memSync();
   $('#lostRe').addEventListener('click', reconnectRtl);
   $('#lostX').addEventListener('click', () => { $('#lostBar').hidden = true; });
   $('#wideToggle').addEventListener('click', () => { S.wide = !S.wide; $('#widePanel').classList.toggle('off', !S.wide); saveState(); });
