@@ -17,7 +17,7 @@ const HOTSPOTS = [
   ['plock', 41, 178, 63, 32, 'P.LOCK: paneelvergrendeling'],
   ['timer', 41, 223, 63, 31, 'TIMER: slaaptimer 30 / 60 / 90 / 120 min'],
   ['phones', 50, 290, 44, 44, 'PHONES: het geluid komt uit de browser / de geluidskaart'],
-  ['scan', 122, 177, 53, 32, 'SCAN: bandscan, nogmaals = geheugenscan, daarna stop'],
+  ['scan', 122, 177, 53, 32, 'SCAN: volgend signaal zoeken, nogmaals = het volgende (ingedrukt houden = geheugenscan, EXIT = stop)'],
   ['prio', 186, 177, 49, 32, 'PRIO: prioriteitswacht op de huidige frequentie'],
   ['grpup', 880, 52, 56, 33, '▲GRP: volgende geheugengroep'],
   ['vm', 946, 52, 52, 33, 'V/M: VFO of geheugen'],
@@ -119,7 +119,8 @@ function pressKey(k, ev) {
     case 'plock': S.plock = !S.plock; toast(S.plock ? 'Paneel vergrendeld (P.LOCK)' : 'Paneel ontgrendeld'); break;
     case 'timer': sleepCycle(); break;
     case 'phones': toast('PHONES: het geluid gaat via de browser naar je standaard-audioapparaat'); break;
-    case 'scan': if (S.scan === 1) { if (S.mems.length > 1) scanMem(); else { S.scan = 0; toast('Scan gestopt'); } } else if (S.scan === 2) { S.scan = 0; toast('Scan gestopt'); } else scanToggle(); break;
+    case 'scan': scanKey(); break;
+    case 'scanmem': if (S.scan === 2) scanStop(); else scanMem(); break;
     case 'prio': prioToggle(); break;
     case 'grpup': memGroup(1); break;
     case 'grpdn': memGroup(-1); break;
@@ -131,7 +132,7 @@ function pressKey(k, ev) {
     case 'quick': if (MENU.open === 'quick') menuClose(); else menuOpen('quick'); break;
     case 'func': MENU.open = MENU.open === 'func' ? null : 'func'; break;
     case 'mscope': { const o = ['both', 'spec', 'wf', 'af']; S.scView = o[(o.indexOf(S.scView) + 1) % o.length]; tftPop('M.SCOPE', { both: 'SPECTRUM + WATERVAL', spec: 'SPECTRUM', wf: 'WATERVAL', af: 'AUDIO-SCOPE' }[S.scView]); break; }
-    case 'exit': if (MENU.open) menuClose(); else if (S.expand) S.expand = false; else T.pop = null; break;
+    case 'exit': if (MENU.open) menuClose(); else if (S.scan) scanStop(); else if (S.expand) S.expand = false; else T.pop = null; break;
     case 'speech': speakStatus(); break;
   }
   S.dirtyUI = true; saveState();
@@ -168,6 +169,13 @@ function makeDial(d) {
   el.addEventListener('wheel', e => { e.preventDefault(); const s = steps(e); if (!s) return; spin(s * d.deg); dialTurn(d.id, s * (e.shiftKey && d.id === 'dialMain' ? 10 : 1)); }, { passive: false });
   return el;
 }
+const LONG_KEYS = { speech: 'lockled', scan: 'scanmem' };      // long press: SPEECH = LOCK, as on the real set; SCAN = memory scan
+function bindLong(el, id) {
+  let tm = 0, long = false;
+  el.addEventListener('pointerdown', () => { long = false; tm = setTimeout(() => { long = true; pressKey(LONG_KEYS[id]); }, 700); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => el.addEventListener(t, () => clearTimeout(tm)));
+  el.addEventListener('click', () => { if (!long) pressKey(id); long = false; });
+}
 function buildRig() {
   const rg = $('#rig');
   rg.style.width = RIG_W + 'px'; rg.style.height = RIG_H + 'px'; rg.style.backgroundImage = `url(${RIG_IMG})`;
@@ -176,12 +184,8 @@ function buildRig() {
     const el = document.createElement('button'); el.type = 'button'; el.className = 'hs'; el.id = 'k_' + id; el.title = tip; el.dataset.id = id;
     el.setAttribute('aria-label', tip);
     Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-    if (id === 'speech') {   // long press = LOCK, as on the real set
-      let tm = 0, long = false;
-      el.addEventListener('pointerdown', () => { long = false; tm = setTimeout(() => { long = true; pressKey('lockled'); }, 700); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => el.addEventListener(t, () => clearTimeout(tm)));
-      el.addEventListener('click', () => { if (!long) pressKey('speech'); });
-    } else el.addEventListener('click', e => pressKey(id, e));
+    if (LONG_KEYS[id]) bindLong(el, id);
+    else el.addEventListener('click', e => pressKey(id, e));
     rg.append(el);
   }
   for (const d of DIALS) rg.append(makeDial(d));
