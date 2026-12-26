@@ -246,7 +246,8 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 3. **DIAL A** = volume (click = mute) · **DIAL B** = squelch or RF gain (click to switch) ·
    **DIAL C** = filter width, IF shift, notch or NR level (click to switch).
    **QUICK › Auto filterbreedte** (also in MENU) measures the signal and sets the filter width to fit; **SCAN** goes to
-   the next signal and does this by itself; press it again for the next one. **EXIT** stops, holding SCAN scans the memories.
+   the next signal and does this by itself, in the modulation that is usual on that frequency (switch off with
+   MENU › ONTVANGER › *Scan: auto modulatie*); press it again for the next one. **EXIT** stops, holding SCAN scans the memories.
 4. Range with the dongle: about **24 – 1766 MHz** (R820T/R820T2); HF 0.5 – 28.8 MHz with
    *Direct sampling* in MENU (RTL-SDR Blog V3) or directly on a Blog V4. Outside the range the screen
    shows *BUITEN BEREIK*.

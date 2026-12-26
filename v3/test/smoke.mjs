@@ -208,6 +208,17 @@ await run('rtl', async p => {      // every press of SCAN goes to the next signa
   await p.hover('#k_scan'); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); const m = await p.evaluate(() => S.scan);
   check('holding SCAN starts the memory scan', m === 2, m);
 });
+await run('rtl', async p => {      // SCAN picks the modulation that is usual on the frequency
+  await p.waitForTimeout(1500); const got = {};
+  for (const [k, f, from, on] of [['broadcast', 99700, 'am', 1], ['airband', 124980, 'wfm', 1], ['ham', 145450, 'usb', 1], ['off', 145450, 'am', 0]]) {
+    await p.evaluate(([f, m, on]) => { S.scan = 0; S.scanMode = !!on; setMode(m); setFreq(f, { force: true }); }, [f, from, on]); await p.waitForTimeout(500); await p.click('#k_scan');
+    if (on) await p.waitForFunction(() => SCN.fitted && !SCN.go, null, { timeout: 12000 }); else await p.waitForTimeout(600);
+    got[k] = await p.evaluate(on => on ? [S.f, S.mode] : S.mode, on);
+  }
+  check('SCAN sets the usual modulation, and leaves it alone when switched off', JSON.stringify(got) === '{"broadcast":[100000,"wfm"],"airband":[125000,"am"],"ham":[145500,"fm"],"off":"am"}', got);
+  const m = await p.evaluate(() => [77.5, 198, 1008, 3550, 3573, 3700, 7020, 7135, 8992, 10120, 14020, 14200, 27185, 28500, 29600, 60000, 100000, 125000, 141925, 144050, 144300, 145500, 156800, 243000, 371525, 432200, 446006.25].map(autoMode));
+  check('the usual modulation per frequency', m.join() === 'cw,am,am,cw,usb,lsb,cw,lsb,usb,cw,cw,usb,fm,usb,fm,fm,wfm,am,am,cw,usb,fm,fm,am,am,usb,fm', m);
+});
 await run('rtl', async p => {      // connected while the frequency was outside the tuner range
   await p.evaluate(() => { useSim(); setFreq(7100, { force: true }); }); await p.waitForTimeout(600);
   await p.evaluate(() => cardOpen()); await p.click('#ccRtl'); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await p.waitForTimeout(500);

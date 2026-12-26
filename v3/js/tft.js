@@ -171,6 +171,7 @@ function menuItems(kind) {
     infl: opt('USB-transfers tegelijk', ['4', '8', '12'], () => clamp(Math.round(S.rtlInflight / 4) - 1, 0, 2), i => { S.rtlInflight = 4 * (i + 1); RTL.setInflight(S.rtlInflight); saveState(); }),
     srate: opt('Samplerate SIM', SIM_RATES.map(rateTxt), () => Math.max(0, SIM_RATES.indexOf(S.simRate)), i => simSetRate(SIM_RATES[i])),
     afil: { n: 'Auto filterbreedte', act: true, get: () => AF.req && !AF.req.scan ? 'meten …' : fmtBw(bwHz()) + ' · tik', step: () => autoFilter() },
+    smode: opt('Scan: auto modulatie', OFFON, () => S.scanMode ? 1 : 0, i => { S.scanMode = !!i; pushParams(); }),
     ts: { n: 'Afstemstap (TS)', get: () => (S.tsAuto ? 'AUTO · ' : '') + tsText(S.ts), step: d => { if (S.tsAuto) { S.tsAuto = false; return; } const i = clamp(TS_LIST.indexOf(S.ts) + d, 0, TS_LIST.length - 1); S.ts = TS_LIST[i]; saveState(); } },
     agc: opt('AGC', AGC_LIST.map(a => AGC_NAME[a]), () => AGC_LIST.indexOf(S.agc), i => { S.agc = AGC_LIST[i]; pushParams(); }),
     nb: opt('Ruisblanker (NB)', ['UIT', 'NB 1', 'NB 2'], () => S.nb, i => { S.nb = i; pushParams(); }),
@@ -198,7 +199,7 @@ function menuItems(kind) {
   };
   if (kind === 'quick') return [I.src, I.afil, I.ts, I.agc, I.nb, I.nr, I.notch, I.sql, rtl ? I.rgain : I.srate, I.de];
   return [head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
-    head('ONTVANGER'), I.afil, I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
+    head('ONTVANGER'), I.afil, I.smode, I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
     head('SCOPE'), I.pal, I.spd, I.ref, I.rng, I.avg, I.lab,
     head('OVERIG'), I.clk, I.keys, I.beep, I.cal, I.rst];
 }

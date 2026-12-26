@@ -46,6 +46,20 @@ function bandOf(f, type) {
   return best;
 }
 
+/* ---------- modulation that is usual on a frequency (kHz), for the scan ----------
+ * Parts of bands that differ from the mode in BANDS: amateur bands by the IARU Region 1 band plans (digital modes are
+ * received in USB), CB in FM as in most of Europe. Then BANDS, then the usual services in between. */
+const MODE_PLAN = [
+  [1810, 1838, 'cw'], [1838, 1843, 'usb'], [3500, 3570, 'cw'], [3570, 3600, 'usb'], [7000, 7040, 'cw'], [7040, 7053, 'usb'], [10130, 10150, 'usb'],
+  [14000, 14070, 'cw'], [18068, 18095, 'cw'], [21000, 21070, 'cw'], [24890, 24915, 'cw'], [26960, 27410, 'fm'], [28000, 28070, 'cw'], [29100, 29700, 'fm'],
+  [50000, 50100, 'cw'], [50100, 50500, 'usb'], [144000, 144150, 'cw'], [144150, 144400, 'usb'], [432000, 432100, 'cw'], [432100, 432400, 'usb'], [1296000, 1296400, 'usb']
+];
+const MODE_ELSE = [[148.5, 'cw'], [1810, 'am'], [29700, 'usb'], [87500, 'fm'], [118000, 'am'], [138000, 'fm'], [144000, 'am'], [240000, 'fm'], [400000, 'am'], [Infinity, 'fm']];      // up to this frequency
+function autoMode(f) {
+  const p = MODE_PLAN.find(([a, b]) => f >= a && f < b), b = !p && bandOf(f, null);
+  return p ? p[2] : b ? b.m : MODE_ELSE.find(([to]) => f < to)[1];
+}
+
 /* ---------- state (persisted in localStorage; nothing leaves the browser) ---------- */
 const DEF = {
   f: 100000, mode: 'wfm', dv: 'dstar', fil: 1, lo: 50, hi: 90000, cwW: 500, shift: 0, pitch: 600,
@@ -54,7 +68,7 @@ const DEF = {
   agc: 'M', deemph: 50, stereo: 'B', dialB: 'sql', dialC: 0,
   sc: { span: 200, center: true, start: 99900 }, scView: 'both', expand: false, page: 0, ref: -20, refAuto: true, range: 70, avg: 2,
   wfSpeed: 'med', palette: 'icom', labels: true, keys: true, utc: false, beep: false,
-  mems: [], srcPref: 'sim', simRate: 1024000,
+  scanMode: true, mems: [], srcPref: 'sim', simRate: 1024000,
   preatt: 0, rtlRate: 2048000, rtlGain: null, rtlPpm: 0, rtlDirect: false, rtlOffset: true, rtlInflight: 8,
   ui: 'auto', region: 'scherm', wide: true
 };
@@ -345,7 +359,7 @@ function speakStatus() {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 function resetSettings() {
-  for (const k of ['vol', 'mute', 'rf', 'sql', 'sqlDb', 'notch', 'notchHz', 'bc', 'nr', 'nrLevel', 'nb', 'agc', 'deemph', 'stereo', 'tsAuto', 'ref', 'refAuto', 'range', 'avg', 'palette', 'wfSpeed', 'pitch', 'labels']) S[k] = JSON.parse(JSON.stringify(DEF[k]));
+  for (const k of ['vol', 'mute', 'rf', 'sql', 'sqlDb', 'notch', 'notchHz', 'bc', 'nr', 'nrLevel', 'nb', 'agc', 'deemph', 'stereo', 'tsAuto', 'ref', 'refAuto', 'range', 'avg', 'palette', 'wfSpeed', 'pitch', 'labels', 'scanMode']) S[k] = JSON.parse(JSON.stringify(DEF[k]));
   S.ts = TS_DEF[S.mode]; applyFilter(); pushParams(); toast('Standaardwaarden hersteld');
 }
 
@@ -656,6 +670,12 @@ function sPos(dbm) { return clamp((dbm + 107) / 80, 0, 1); }
  * ========================================================================= */
 const SCN = { t: 0, hold: 0, lo: 0, hi: 0, idx: 0, step: 0, prioNext: 0, prioPhase: 0, prioUntil: 0, ret: null, sleepAt: 0, tries: 0, fitted: false, from: null, go: false };
 function busyNow() { return !S.oor && M.snr > 9 && M.at - SCN.step > 90; }
+/* menu option: the band scan uses the modulation that is usual on the frequency; CW-R and DV stay when chosen by hand */
+function scanSetMode(f) {
+  const m = autoMode(f);
+  if (!S.scanMode || m === S.mode || (m === 'cw' && S.mode === 'cwr') || (m === 'fm' && S.mode === 'dv')) return;
+  setMode(m); SCN.from = null;
+}
 function scanStop() { S.scan = 0; toast('Scan gestopt'); }
 /* the SCAN key: start, or leave the signal the scan is on and go to the next one; while it is searching: stop */
 function scanKey() {
@@ -665,8 +685,9 @@ function scanKey() {
 }
 function scanToggle() {
   const b = bandOf(S.f, null); SCN.lo = b ? b.a : S.f - 500; SCN.hi = b ? b.b : S.f + 500;
+  scanSetMode(S.f);
   S.scan = 1; SCN.t = 0; SCN.hold = 0; SCN.tries = 0; SCN.from = S.f; SCN.go = true; SCN.fitted = false; Object.assign(S, manualPassband()); pushParams();
-  toast('Bandscan: ' + fmtFreq(SCN.lo) + ' – ' + fmtFreq(SCN.hi) + ' (nogmaals SCAN = volgend signaal)');
+  toast('Bandscan: ' + fmtFreq(SCN.lo) + ' – ' + fmtFreq(SCN.hi) + ' ' + modeText() + ' (nogmaals SCAN = volgend signaal)');
 }
 function scanMem() {
   if (S.mems.length < 2) { toast('Geheugenscan heeft minstens 2 geheugens nodig'); S.scan = 0; return; }
@@ -684,7 +705,7 @@ function sleepCycle() {
 }
 function tickSleep() { if (S.sleep && Date.now() > SCN.sleepAt) { S.sleep = 0; if (S.power) audioStop(); toast('Slaaptimer: POWER uit'); if (S.dirtyPar) flushParams(); } }
 /* SSB and CW: the automatic tuning step is much smaller than a signal, so search with larger ones */
-function scanStep() { return S.tsAuto ? { usb: 1, lsb: 1, cw: 0.2, cwr: 0.2 }[S.mode] || S.ts : Math.max(S.ts, 0.01); }
+function scanStep() { return S.tsAuto ? { usb: 2, lsb: 2, cw: 0.4, cwr: 0.4 }[S.mode] || S.ts : Math.max(S.ts, 0.01); }
 /* kHz around the signal just left (SCN.from) in which the scan can still hear it */
 const SCAN_ZONE = { wfm: 200, fm: 15, dv: 15, am: 10, usb: 5, lsb: 5, cw: 0.6, cwr: 0.6 };
 function nearOld() { return SCN.from != null && Math.abs(S.f - SCN.from) <= SCAN_ZONE[S.mode]; }
@@ -726,7 +747,8 @@ function tickScan(ts) {
   // search on with the width from before this signal, unless the user has changed it here
   if (SCN.fitted) { SCN.fitted = false; Object.assign(S, manualPassband()); }
   if (S.scan === 1) {
-    const st = scanStep(); let f = S.f + st; if (f > SCN.hi) f = SCN.lo;
+    let st = scanStep(), f = S.f + st; if (f > SCN.hi) f = SCN.lo;
+    scanSetMode(f); st = scanStep();
     setFreq(Math.round(f / st) * st, { scan: true, force: true });
   } else { SCN.idx = (SCN.idx + 1) % S.mems.length; memRecall(SCN.idx); S.scan = 2; }
 }
