@@ -251,10 +251,12 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
    **QUICK › Auto filterbreedte** (also in MENU) measures the signal and sets the filter width to fit; **SCAN** goes to
    the next signal and does this by itself, in the modulation that is usual on that frequency (switch off with
    MENU › ONTVANGER › *Scan: auto modulatie*); press it again for the next one. **EXIT** stops, holding SCAN scans the memories.
-4. Range with the dongle: about **24 – 1766 MHz** (R820T/R820T2); HF 0.5 – 28.8 MHz with
+4. **MW** stores the current station. MENU › GEHEUGEN › *Zenders bewaren* is on **SAVE LOCAL** at every start: stored
+   stations are kept automatically and are still there after the server stops. **V/M** recalls them.
+5. Range with the dongle: about **24 – 1766 MHz** (R820T/R820T2); HF 0.5 – 28.8 MHz with
    *Direct sampling* in MENU (RTL-SDR Blog V3) or directly on a Blog V4. Outside the range the screen
    shows *BUITEN BEREIK*.
-5. Unplugging is safe: within about 1.5 s the console switches to the simulation without a reload and
+6. Unplugging is safe: within about 1.5 s the console switches to the simulation without a reload and
    reconnects when you plug the dongle back in.
 
 **Try it without hardware:** open `http://localhost:8765/v3/index.html?mock=rtl`. This loads a fake
@@ -302,7 +304,8 @@ itself. It contains your browser version and the frequencies you tuned to; on ma
 ## Privacy, licences and notes
 
 - No analytics and no external requests. Settings (source, gain, PPM, sample rate, last frequency,
-  memories) are stored only in your browser's `localStorage`.
+  memories) are stored in your browser's `localStorage`. The memories are also kept in `.run/stations.json` in the
+  console's folder on your own computer.
 - USB driver: [webrtlsdr](https://github.com/jtarrio/webrtlsdr) 3.0.7 by Jacobo Tarrio Barreiro,
   Apache-2.0, vendored in `v3/js/vendor/` with its LICENSE and NOTICE.
 - Icom and IC-R8600 are trademarks of Icom Inc. The front-panel photo is used only as a background;

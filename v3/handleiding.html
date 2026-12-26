@@ -125,7 +125,7 @@
   <tr><td><span class="num">11</span></td><td>DIAL C</td><td>filterbreedte, IF-shift (SSB/CW), notch-frequentie of NR-niveau</td><td>volgende functie (filter &rarr; shift &rarr; notch &rarr; NR)</td></tr>
   <tr><td><span class="num">12</span> / <span class="num">14</span></td><td>&#9650;GRP / &#9660;GRP</td><td>volgende / vorige geheugengroep (20 kanalen per groep)</td><td></td></tr>
   <tr><td><span class="num">13</span></td><td>V/M</td><td>wissel tussen VFO en geheugen</td><td></td></tr>
-  <tr><td><span class="num">15</span></td><td>MW</td><td>huidige frequentie, modus en filter in het volgende geheugen schrijven</td><td></td></tr>
+  <tr><td><span class="num">15</span></td><td>MW</td><td>huidige frequentie, modus en filter in het volgende geheugen schrijven; wordt automatisch bewaard (MENU &rsaquo; GEHEUGEN)</td><td></td></tr>
   <tr><td><span class="num">16</span></td><td>RECEIVE-LED</td><td>brandt als er een signaal ontvangen wordt (en de squelch open is)</td><td></td></tr>
   <tr><td><span class="num">17</span></td><td>LOCK</td><td>hoofdafstemknop vergrendelen</td><td></td></tr>
   <tr><td><span class="num">18</span></td><td>M-CH DIAL</td><td>de hoofdknop kiest geheugenkanalen in plaats van de frequentie</td><td></td></tr>
@@ -181,11 +181,12 @@
 
 <h2 id="menu">4. MENU, QUICK en FUNCTION</h2>
 <div class="grid2">
-  <figure><img src="img/doc/tft-menu.webp" alt="MENU met de sectie BRON" loading="lazy"><figcaption>MENU, sectie BRON. Kies een regel met &#9650;/&#9660; (of de pijltjestoetsen), wijzig met &#9664;/&#9654;, de hoofdknop of het muiswiel.</figcaption></figure>
+  <figure><img src="img/doc/tft-menu.webp" alt="MENU met de secties GEHEUGEN en BRON" loading="lazy"><figcaption>MENU, secties GEHEUGEN en BRON. Kies een regel met &#9650;/&#9660; (of de pijltjestoetsen), wijzig met &#9664;/&#9654;, de hoofdknop of het muiswiel.</figcaption></figure>
   <figure><img src="img/doc/tft-function.webp" alt="Het functiescherm met tegels" loading="lazy"><figcaption>FUNCTION: tik op een tegel om te wisselen.</figcaption></figure>
 </div>
 <div class="tw"><table>
   <tr><th>Sectie</th><th>Instellingen</th></tr>
+  <tr><td>GEHEUGEN</td><td><b>Zenders bewaren</b>: staat bij elke start op <b>SAVE LOCAL</b>; het getal is het aantal opgeslagen zenders. Alles wat je met MW opslaat, wordt meteen bewaard en staat er na het stoppen van de server nog. UIT: nieuwe zenders gelden alleen tot je de console sluit; eerder bewaarde zenders blijven staan.</td></tr>
   <tr><td>BRON</td><td><b>Signaalbron</b> (simulatie / RTL-SDR) &middot; <b>RTL-apparaat</b> &middot; <b>Tuner (gedetecteerd)</b>, bijv. R820T/R820T2 of R828D (RTL-SDR Blog V4) &middot; <b>Afstembereik</b> &middot; <b>Samplerate RTL</b> (250 kS/s, 1,024 &ndash; 3,2 MS/s; standaard 2,048; met "!" boven 2,4 MS/s) &middot; <b>RF-gain RTL</b> (AUTO of 0&ndash;49,6 dB) &middot; <b>PPM-correctie</b> (&minus;150 &hellip; +150) &middot; <b>Bias-T</b> &middot; <b>Direct sampling HF (Q-tak)</b> &middot; <b>Offset-tuning</b> &middot; <b>USB-transfers tegelijk</b> (4, 8 of 12; standaard 8) &middot; <b>Samplerate SIM</b> (256 kS/s, 1,024 of 2,048 MS/s)</td></tr>
   <tr><td>ONTVANGER</td><td><b>Auto filterbreedte</b> (tik op de regel: meet 1&ndash;3 s hoe breed het signaal is en zet het filter op maat; zonder signaal verandert er niets, bij DV ligt de breedte vast), <b>Scan: auto modulatie</b> (AAN: SCAN kiest zelf de modulatie die op de frequentie gebruikelijk is, bijv. WFM bij de FM-omroep, AM in de luchtvaartband, CW/LSB/USB volgens de IARU-bandplannen; UIT: SCAN gebruikt je eigen modus), afstemstap (TS, AUTO per modus), AGC (snel/middel/traag/uit), ruisblanker NB 1/2, NR + niveau, notch + frequentie, beat cancel (ANF), squelch-niveau, CW-toonhoogte, de-emfase WFM 50 &micro;s (Europa) / 75 &micro;s (VS), DV-systeem, audio-uitgang links/beide/rechts</td></tr>
   <tr><td>SCOPE</td><td>kleurverloop, watervalsnelheid, referentieniveau (<b>AUTO</b> houdt de ruisvloer net boven de onderrand, of vast 0 &hellip; &minus;60 dBm), dynamisch bereik (50&ndash;100 dB), middeling, zenderlabels (simulatie)</td></tr>
@@ -386,7 +387,7 @@ sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger</pre>
 <ul>
   <li>Beide bronnen (SIM en RTL) leveren IQ-blokken aan dezelfde <b>DSP-Worker</b> (overdraagbare ArrayBuffers): NCO-menger, halfband-decimatie, ruisblanker, complex kanaalfilter, demodulator (WFM met 50/75 &micro;s de-emfase, FM, AM, USB/LSB/CW/CW-R), resampler naar de samplerate van de geluidskaart (nooit vast 48 kHz), AGC, NR, notch, ANF en squelch. Het geluid gaat via een MessageChannel rechtstreeks naar een AudioWorklet.</li>
   <li>Spectrum en waterval van het scherm komen uit een eigen 1024-punts FFT; het IQ-venster onder het paneel uit een 2048-punts FFT van de volledige bandbreedte.</li>
-  <li>Bewaard in <code>localStorage</code> van je browser: bron, gain, PPM, samplerates, laatste frequentie, modus, geheugens en weergave. Er wordt niets verstuurd; het <a href="#logboek">logboek</a> gaat alleen naar een bestand op je eigen computer.</li>
+  <li>Bewaard in <code>localStorage</code> van je browser: bron, gain, PPM, samplerates, laatste frequentie, modus, geheugens en weergave. De geheugens staan ook in <code>.run/stations.json</code> in de map van de console (Mac: <code>~/Applications/SDR-Console/.run/stations.json</code>), zodat ze er ook zijn op een andere poort of in een andere browser. Wil je alle geheugens wissen, sluit dan de console, verwijder dit bestand en wis de sitegegevens van de console in je browser. Er wordt niets over internet verstuurd; het <a href="#logboek">logboek</a> gaat alleen naar een bestand op je eigen computer.</li>
 </ul>
 <h3>Kalibratie van het paneel</h3>
 <p>Alle knoppen zijn op de foto opgemeten. Met <code>index.html?cal=1</code> (of MENU &rsaquo; OVERIG &rsaquo; Kalibratie-overlay) zie je de omtrekken: groen = knop, geel = draaiknop, magenta = LED-afdekking, blauw = scherm.</p>

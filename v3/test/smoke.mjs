@@ -13,6 +13,10 @@ for (const f of ['js/vendor/webrtlsdr.js', 'js/audio-worklet.js', 'js/usb-worker
   const r = await fetch(new URL(f, base)), t = r.headers.get('content-type');
   check('server ' + f, r.ok && /^text\/javascript/.test(t) && r.headers.get('cache-control') === 'no-cache', [r.status, t]);
 }
+// the stations of whoever runs this test: put aside, and back at the end
+const memFile = new URL('../.run/stations.json', import.meta.url), memOld = existsSync(memFile) ? readFileSync(memFile) : null;
+rmSync(memFile, { force: true });
+process.on('exit', () => { if (memOld) writeFileSync(memFile, memOld); else rmSync(memFile, { force: true }); });
 check('server refuses hidden files', (await fetch(new URL('.run/x', base))).status === 403, '');
 
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -281,6 +285,25 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   await page.route('**/dsp-worker.js', r => ++n <= 2 ? r.abort() : r.continue());
   await page.goto(url + '?mock=rtl'); await page.click('#ccRtl'); await page.waitForFunction(() => SRC === RTL, null, { timeout: 20000 }); await page.waitForTimeout(8000);
   const s = await healthy(page); check('recovers when signal processing could not start', s.steady, { ...s, loads: n }); await page.context().close();
+}
+{ // SAVE LOCAL: stored stations survive a reload, and another browser or address (a new context has empty browser storage)
+  const status = async (headers, body) => (await fetch(new URL('stations', base), { method: 'POST', headers, body })).status, S1 = { 'X-SDR-Stations': '1' };
+  const refused = [await status({}, '[]'), await status(S1, 'x'), await status(S1, '[' + ' '.repeat(1000001) + ']')];
+  check('server refuses stations from other sites, damaged or too large', refused.join() === '403,400,413' && !existsSync(memFile), refused);
+  const open = async ctx => { const p = await ctx.newPage(); await p.goto(url); await p.waitForTimeout(700); return p; };
+  const mems = p => p.evaluate(() => S.mems.map(m => m.f)), store = (p, f) => p.evaluate(async f => { setFreq(f, { force: true }); memStore(); await memSync(); }, f);
+  const c1 = await browser.newContext(), a = await open(c1), got = {};
+  got.item = await a.evaluate(() => menuItems('menu').find(i => i.n === 'Zenders bewaren').get());
+  await store(a, 100000); const b = await open(c1); await store(b, 100300); await store(a, 125000);      // two tabs: neither may erase the other's stations
+  await a.close(); await b.close(); const c = await open(c1); got.reload = await mems(c);
+  await c.evaluate(() => memSetSave(false)); await store(c, 7100); got.off = await mems(c); await c.close();
+  const d = await open(c1); got.afterOff = await mems(d); got.onAgain = await d.evaluate(() => S.memSave); await c1.close();
+  const c2 = await browser.newContext(), e = await open(c2); got.otherBrowser = await mems(e);
+  await e.route('**/stations', r => r.abort()); await store(e, 145500); await e.unroute('**/stations'); await e.reload(); await e.waitForTimeout(700); await c2.close();      // server stopped
+  got.file = JSON.parse(readFileSync(memFile, 'utf8')).map(m => m.f); for (const k in got) if (Array.isArray(got[k])) got[k] = got[k].sort((x, y) => x - y).join();
+  const three = '100000,100300,125000';
+  check('stations are stored by themselves and come back', got.item === 'SAVE LOCAL · 0' && got.reload === three && got.otherBrowser === three && got.file === three + ',145500', got);
+  check('SAVE LOCAL off keeps what was stored, and is on again at the next start', got.off === '7100,' + three && got.afterOff === three && got.onAgain, got);
 }
 await browser.close();
 process.exit(failed ? 1 : 0);
