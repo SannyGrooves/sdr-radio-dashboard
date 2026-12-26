@@ -10,7 +10,7 @@ $StateFile = Join-Path $Run 'server.json'
 $ServerLog = Join-Path $Run 'server.log'
 $EventLog = Join-Path $Run 'console.log'
 $LogFlag = Join-Path $Run 'log-on'
-$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'      # the same item as autostart-windows.bat
+$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $RunName = 'SDR console server'
 $Repo = if ($env:SDR_REPO) { $env:SDR_REPO } else { 'https://github.com/SannyGrooves/sdr-radio-dashboard' }
 $Branch = if ($env:SDR_BRANCH) { $env:SDR_BRANCH } else { 'main' }
@@ -18,6 +18,8 @@ $Commands = 'start | stop | status | open | log | doctor | fix | autostart | upd
 # this folder is on the PATH of every Windows 10 / 11 user, so the command works in each new window
 $LinkDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps' } else { '' }
 $Link = if ($LinkDir) { Join-Path $LinkDir 'sdr-console.cmd' } else { '' }
+# a batch file cannot hold every folder name (accents), so it runs this small script, which can
+$LinkRun = if ($LinkDir) { Join-Path $LinkDir 'sdr-console-run.ps1' } else { '' }
 $LinkMark = 'rem sdr-console command, written by sdr-console.ps1'
 $script:Failed = 0
 $script:Opt = $null
@@ -194,7 +196,7 @@ function Get-Report {   # lines of text; Bad = something to repair
   }
   if (-not $found) { Line '  Warning: no Chrome, Edge or Brave: only the simulation works.' $true }
   Line "== Files in $App"
-  foreach ($f in 'index.html', 'js\log.js', 'js\app.js', 'js\source-rtl.js', 'js\usb-worker.js', 'js\vendor\webrtlsdr.js', 'tools\sdr-server.py', 'sdr-console.bat', 'autostart-windows.bat') {
+  foreach ($f in 'index.html', 'js\log.js', 'js\app.js', 'js\source-rtl.js', 'js\usb-worker.js', 'js\vendor\webrtlsdr.js', 'tools\sdr-server.py', 'sdr-console.bat') {
     if (-not (Test-Path -LiteralPath (Join-Path $App $f))) { Line "  Warning: missing: $f  (repair: sdr-console update)" $true }
   }
   if (@(Get-Blocked).Count) { Line '  Warning: Windows marks these files as downloaded and may block them  (repair: sdr-console fix)' $true }
@@ -230,8 +232,22 @@ function Get-Blocked {   # files that carry the "downloaded from the internet" m
 function Get-Autostart { return [bool](Get-ItemProperty $RunKey -Name $RunName -ErrorAction SilentlyContinue) }
 function Set-Autostart($mode) {
   if (-not $mode) { Say "Start at login: $(if (Get-Autostart) { 'on' } else { 'off' })"; return }
-  & (Join-Path $App 'autostart-windows.bat') $mode
-  if ($LASTEXITCODE) { $script:Failed = 1 }
+  if ($mode -eq 'off') {
+    Remove-ItemProperty $RunKey -Name $RunName -ErrorAction SilentlyContinue
+    if (Get-Autostart) { throw 'could not remove the SDR server from the startup apps.' }
+    Say 'The SDR server no longer starts with Windows. A server that runs now keeps running until you stop it.'
+    return
+  }
+  # the version of the same Python without a window: pyw.exe or pythonw.exe
+  $py = Get-Python
+  $exe = (Get-Command $py[0] -CommandType Application | Select-Object -First 1).Source
+  $quiet = Join-Path (Split-Path -Parent $exe) $(if ($py[0] -eq 'py') { 'pyw.exe' } else { 'pythonw.exe' })
+  if (Test-Path -LiteralPath $quiet) { $exe = $quiet }
+  $line = (@("`"$exe`"") + @($py | Select-Object -Skip 1) + @("`"$(Join-Path $PSScriptRoot 'sdr-server.py')`"", '--quiet')) -join ' '
+  if (-not (Test-Path $RunKey)) { New-Item $RunKey -Force | Out-Null }
+  Set-ItemProperty $RunKey -Name $RunName -Value $line
+  Say 'The SDR server now starts when you log in. It has no window and does not open a browser.'
+  Say 'Open the console with: sdr-console open. You can also switch it off in Task Manager, Startup apps.'
 }
 
 function Test-OurLink { return $Link -and (Test-Path -LiteralPath $Link) -and ((Get-Content -Raw -LiteralPath $Link) -match [regex]::Escape($LinkMark)) }
@@ -240,14 +256,22 @@ function Install-Link {   # makes 'sdr-console' work in every new Command Prompt
   $dirs = $env:Path -split ';' | ForEach-Object { $_.Trim().TrimEnd('\') }
   if ($dirs -notcontains $LinkDir) { return }
   if ((Test-Path -LiteralPath $Link) -and -not (Test-OurLink)) { Warn "$Link is not ours; left alone."; return }
-  $bat = (Join-Path $App 'sdr-console.bat') -replace '%', '%%'
-  $text = "@echo off`r`n$LinkMark`r`n`"$bat`" %*`r`n"
+  $script1 = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($PSCommandPath)
+  $files = [ordered]@{
+    $LinkRun = "# $LinkMark`r`n& '$script1' @args`r`nexit `$LASTEXITCODE`r`n"
+    $Link = "@echo off`r`n$LinkMark`r`nsetlocal`r`nset `"PSModulePath=`"`r`n" +
+      "powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0sdr-console-run.ps1`" %* & " +
+      "if errorlevel 3 (exit /b 3) else if errorlevel 1 (exit /b 1) else exit /b 0`r`n"
+  }
   try {
-    $new = "$Link.tmp"
     [IO.Directory]::CreateDirectory($LinkDir) | Out-Null
-    Set-Content -LiteralPath $new $text -Encoding Oem -NoNewline      # cmd.exe reads batch files in this encoding
-    if ((Test-Path -LiteralPath $Link) -and (Get-Content -Raw -LiteralPath $Link) -eq (Get-Content -Raw -LiteralPath $new)) { Remove-Item -LiteralPath $new; return }
-    Move-Item -LiteralPath $new $Link -Force
+    $new = $false
+    foreach ($f in $files.Keys) {
+      if ((Test-Path -LiteralPath $f) -and [IO.File]::ReadAllText($f) -ceq $files[$f]) { continue }
+      [IO.File]::WriteAllText($f, $files[$f], (New-Object Text.UTF8Encoding ($f -eq $LinkRun)))      # PowerShell 5 needs the byte order mark
+      $new = $true
+    }
+    if (-not $new) { return }
     Say "The command sdr-console now works in every new Command Prompt or PowerShell window."
   } catch { Warn "could not write $Link. The commands do work in this window." }
 }
@@ -304,7 +328,7 @@ function Uninstall-App {   # -> $script:Removed; the folder itself is the user's
   if (-not (Confirm-Yes 'Stop the server and remove the startup item and the command sdr-console?')) { Say 'Nothing removed.'; return }
   Stop-Server
   if (Get-Autostart) { Set-Autostart 'off' }
-  if (Test-OurLink) { Remove-Item -LiteralPath $Link -Force; Say 'Command sdr-console removed.' }
+  if (Test-OurLink) { Remove-Item -LiteralPath $Link, $LinkRun -Force -ErrorAction SilentlyContinue; Say 'Command sdr-console removed.' }
   Say "Uninstalled. Your stored stations and logs are still in $Run."
   Say "To remove everything, delete this folder: $App"
   $script:Removed = $true

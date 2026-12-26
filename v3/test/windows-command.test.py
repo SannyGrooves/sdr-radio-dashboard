@@ -47,10 +47,11 @@ def run(cmd, *want, code=0, cwd=None, env=None):
 
 
 class Window:
-    def __init__(self, cmd):
-        self.p = winpty.PtyProcess.spawn(cmd, dimensions=(50, 200))
+    def __init__(self, folder, cmd):
+        self.p = winpty.PtyProcess.spawn(['cmd.exe', '/d'], cwd=folder, dimensions=(50, 200))
         self.text, self.pos = '', 0
         threading.Thread(target=self.read, daemon=True).start()
+        self.p.write(cmd + '\r\n')
 
     def read(self):
         try:
@@ -72,14 +73,14 @@ class Window:
 
     def send(self, line, *want):
         self.p.write(line + '\r\n')
-        for w in want + ('sdr-console> ',):
+        for w in want + ('sdr-console>',):
             self.want(w)
 
 
 if up() or os.path.exists(LINK):
     fail('a console is already installed or running here; not touching it')
 base = tempfile.mkdtemp()
-app = os.path.join(base, 'a b (x) & é', 'v3')      # a folder name that needs quoting
+app = os.path.join(base, 'a b (x) & é ł \'q\'', 'v3')      # a folder name that needs quoting
 shutil.copytree(V3, app, ignore=shutil.ignore_patterns('.run'))
 bat = os.path.join(app, 'sdr-console.bat')
 os.environ['PATH'] += ';' + os.path.dirname(LINK)
@@ -127,11 +128,11 @@ sdr('autostart off', 'no longer starts')
 sdr('autostart', 'login: off')
 
 print('== the window that opens when you start')
-w = Window('cmd /d /s /c ""%s" --no-browser"' % os.path.join(app, 'start-windows.bat'))
+w = Window(app, 'start-windows.bat --no-browser')
 w.want('console running: http://localhost:8765')
 w.want('running at http://localhost:8765')
 w.want('start | stop | status | open | log | doctor | fix | autostart | update | uninstall')
-w.want('sdr-console> ')
+w.want('sdr-console>')
 w.send('sdr-console status', 'Running: http')
 w.send('stop', 'Server stopped')
 w.send('status', 'Not running')
@@ -169,6 +170,6 @@ print('== uninstall')
 sdr('autostart on')
 sdr('uninstall', 'Nothing removed')
 sdr('uninstall --yes', 'Server stopped', 'no longer starts', 'Command sdr-console removed')
-(up() or os.path.exists(LINK)) and fail('uninstall left something')
+(up() or os.path.exists(LINK) or os.path.exists(LINK.replace('.cmd', '-run.ps1'))) and fail('uninstall left something')
 os.path.exists(stations) or fail('uninstall removed the stations')
 print('ok: all done')
