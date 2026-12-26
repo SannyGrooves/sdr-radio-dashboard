@@ -13,6 +13,13 @@ Instellingen worden alleen in `localStorage` van de browser bewaard.
 
 ### Starten
 
+**macOS, met één opdracht:** plak dit in Terminal. Het kloont de repo, installeert, start de console en houdt een
+menu open (later opnieuw: `sdr-console`). Alleen `/usr/local/bin/sdr-console` wordt als beheerder geplaatst.
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/v3/get-mac.sh)"
+```
+
 **macOS (Catalina 10.15 t/m Tahoe 26), installeren:** open Terminal in de map `v3` en typ
 `bash install-mac.sh`. Dat installeert naar `~/Applications/SDR-Console`, herstelt de rechten
 (uitvoerbaar, quarantaine-vlag, eigenaar, regeleinden), zet het commando `sdr-console`
@@ -73,8 +80,9 @@ IC-R8600 zijn merken van Icom Inc. Dit project is niet verbonden aan Icom.
 v3/
   index.html                  de console
   start-mac.command           macOS-starter (dubbelklik): rechten herstellen, lokale server, Chrome/Edge openen
+  get-mac.sh                  macOS: online installer met één opdracht (kloont, start install-mac.sh, opent het menu)
   install-mac.sh              macOS-installer (bash install-mac.sh): kopie, rechten, commando sdr-console, PATH
-  tools/sdr-console.sh        het commando sdr-console: start, stop, status, open, log, doctor, fix, uninstall
+  tools/sdr-console.sh        het commando sdr-console: menu, start, stop, status, open, log, doctor, fix, update, uninstall
   start-windows.bat           Windows-starter (dubbelklik)
   start-linux.sh              Linux-starter; meldt ook TV-driver en USB-rechten
   tools/sdr-server.py         mini-webserver voor Windows en Linux (juiste bestandstypen, geen oude cache)
@@ -123,6 +131,13 @@ no build step, no CDN; the local web server serves files and writes the event lo
 in the browser's `localStorage`. The user interface is in Dutch.
 
 ### Running
+
+**macOS, one command:** paste this in Terminal. It clones the repo, installs, starts the console and keeps a menu
+open (again later: `sdr-console`). Only `/usr/local/bin/sdr-console` is placed as administrator.
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/v3/get-mac.sh)"
+```
 
 **macOS (Catalina 10.15 to Tahoe 26), install:** open Terminal in the `v3` folder and run
 `bash install-mac.sh`. It installs to `~/Applications/SDR-Console`, repairs permissions (execute bits,

@@ -9,6 +9,7 @@
 #     bash install-mac.sh                 install to ~/Applications/SDR-Console and start
 #     bash install-mac.sh --dir ~/sdr     install somewhere else
 #     bash install-mac.sh --uninstall     remove it again
+# (get-mac.sh downloads the latest version and runs this file.)
 # Options:
 #   --dir PATH     install folder (default: ~/Applications/SDR-Console)
 #   --port N       port for the local server (default: first free port from 8765)
@@ -49,7 +50,7 @@ confirm() {
   local a; read -r -p "$1 [y/N] " a
   case "$a" in y|Y|yes|YES|j|J|ja) return 0 ;; *) return 1 ;; esac
 }
-usage() { sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 abspath() {   # absolute path of a (possibly not yet existing) folder
   case "$1" in
     "~") printf '%s' "$HOME" ;;
@@ -141,6 +142,11 @@ if [ "$UNINSTALL" = 1 ]; then
   fi
   if [ -f "$BIN_DIR/$CMD_NAME" ] && grep -qF "$DEST/tools/sdr-console.sh" "$BIN_DIR/$CMD_NAME" 2>/dev/null; then
     rm -f "$BIN_DIR/$CMD_NAME" && say "Command $BIN_DIR/$CMD_NAME removed."
+  fi
+  # the command for all users, from get-mac.sh
+  if grep -q 'installed by get-mac.sh' /usr/local/bin/$CMD_NAME 2>/dev/null; then
+    say "Removing /usr/local/bin/$CMD_NAME (needs administrator rights)."
+    sudo rm -f /usr/local/bin/$CMD_NAME || warn "not removed; do it yourself with: sudo rm /usr/local/bin/$CMD_NAME"
   fi
   remove_path_lines
   [ "${SDR_UNINSTALL_COPY:-0}" = 1 ] && rm -f "${BASH_SOURCE[0]}"
@@ -251,7 +257,8 @@ fi
 # ---------------------------------------------------------------- summary
 step "Done"
 say "Installed in:   $DEST"
-say "Command:        $CMD_NAME start | stop | status | open | log | doctor | fix | uninstall"
+say "Menu:           $CMD_NAME"
+say "Command:        $CMD_NAME start | stop | status | open | log | doctor | fix | update | uninstall"
 say "Problems?       $CMD_NAME start log   writes a log file for finding the cause"
 if [ "$ON_PATH" = 0 ]; then
   say "                (open a new Terminal window first, or use the full path: $BIN_DIR/$CMD_NAME)"

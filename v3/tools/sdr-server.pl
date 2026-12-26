@@ -51,7 +51,10 @@ if (!$srv) { print STDERR "sdr-server: cannot listen on $bind:$port ($!)\n"; exi
 $SIG{CHLD} = sub { 1 while waitpid(-1, WNOHANG) > 0; };
 $SIG{PIPE} = 'IGNORE';
 my $stop = 0;
-$SIG{TERM} = $SIG{INT} = $SIG{HUP} = sub { $stop = 1; close $srv if $srv; exit 0; };
+# in the background INT and HUP arrive ignored (nohup): keep that, or Ctrl+C in the sdr-console menu stops the server
+for my $s (qw(TERM INT HUP)) {
+  $SIG{$s} = sub { $stop = 1; close $srv if $srv; exit 0; } unless ($SIG{$s} || '') eq 'IGNORE';
+}
 $| = 1;
 print "sdr-server: serving $real_root on http://$bind:$port/ (pid $$)\n";
 

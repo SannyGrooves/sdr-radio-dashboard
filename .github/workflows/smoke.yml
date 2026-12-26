@@ -31,3 +31,15 @@ jobs:
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8765/index.html && break; sleep 0.5; done
           cat server.log
           node v3/test/smoke.mjs http://localhost:8765/index.html
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        start: [sudo, '']      # with and without sudo in front of the command
+    name: macOS installer (${{ matrix.start || 'no sudo' }})
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install, use the menu, update, uninstall
+        run: /bin/bash v3/test/get-mac.test.sh ${{ matrix.start }}
