@@ -9,7 +9,7 @@
 #    or:  bash tools/sdr-console.sh <command> [options]
 #
 # Commands:
-#   menu      choose from a menu; the window stays open (also: sdr-console without a command)
+#   menu      command window: type a command or choose from the menu (also: sdr-console without a command)
 #   start     start the server in the background and open Chrome/Edge
 #   run       start in the foreground (Ctrl+C or closing the window stops it)
 #   stop      stop the server            restart   stop + start
@@ -48,6 +48,7 @@ LOG_FLAG="$RUN_DIR/log-on"
 AGENT_ID="sdr-console.server"
 AGENT="$HOME/Library/LaunchAgents/$AGENT_ID.plist"      # start at login
 DEFAULT_PORT=8765
+COMMANDS="start | stop | status | open | log | doctor | fix | autostart | update | uninstall"
 
 QUIET=0; ASSUME_YES=0; NO_BROWSER=0; NO_SUDO=0; WANT_PORT=""
 SRV_PID=""
@@ -469,16 +470,17 @@ PLIST
 }
 
 do_menu() {   # every choice runs as its own process, so an error or Ctrl+C there returns to the menu
-  local me="$TOOLS_DIR/sdr-console.sh" choice cmd state log login rc
+  local me="$TOOLS_DIR/sdr-console.sh" choice cmd state log login rc typed=0
   cd "$HOME" 2>/dev/null || cd /              # an update replaces the install folder
   local asking=0
-  trap '[ $asking = 1 ] && printf "\n(q = quit) Choose: "' INT     # bash goes on reading after Ctrl+C
+  trap '[ $asking = 1 ] && printf "\n(q = quit) sdr-console> "' INT     # bash goes on reading after Ctrl+C
   while :; do
-    if server_running; then state="running at $(current_url)"; else state="stopped"; fi
-    if log_on; then log="on"; else log="off"; fi
-    if [ -f "$AGENT" ]; then login="on"; else login="off"; fi
-    printf '\n%s\n' "=== IC-R8600 SDR console: $state ==="
-    cat <<MENU
+    if [ $typed = 0 ]; then
+      if server_running; then state="running at $(current_url)"; else state="stopped"; fi
+      if log_on; then log="on"; else log="off"; fi
+      if [ -f "$AGENT" ]; then login="on"; else login="off"; fi
+      printf '\n%s\n' "=== IC-R8600 SDR console: $state ==="
+      cat <<MENU
   1) Open the console (starts it if needed)
   2) Stop
   3) Restart
@@ -491,11 +493,14 @@ do_menu() {   # every choice runs as its own process, so an error or Ctrl+C ther
   s) Start the SDR server when you log in: on/off (now $login)
   u) Uninstall
   q) Quit this menu (a running console keeps running)
+Or type a command: $COMMANDS
 MENU
-    choice=""; asking=1
-    read -r -p "Choose: " choice; rc=$?; asking=0
+    fi
+    choice=""; asking=1; typed=0
+    read -r -p "sdr-console> " choice; rc=$?; asking=0
     [ $rc -gt 128 ] && { echo; continue; }     # Ctrl+C
     [ $rc -ne 0 ] && { echo; return 0; }       # end of input
+    choice="${choice#sdr-console }"            # the full command works here too
     case "$choice" in
       1) cmd="open" ;;    2) cmd="stop" ;;    3) cmd="restart" ;;
       4) cmd="status" ;;  5) cmd="doctor" ;;  6) cmd="fix" ;;
@@ -503,13 +508,17 @@ MENU
       s|S) if [ -f "$AGENT" ]; then cmd="autostart off"; else cmd="autostart on"; fi ;;
       9) cmd="update" ;;  u|U) cmd="uninstall" ;;
       q|Q) return 0 ;;
-      "") continue ;;
+      ""|menu|sdr-console) continue ;;
+      exit|quit) return 0 ;;
+      start|start\ *|stop|restart|restart\ *|status|open|open\ *|log|log\ *|doctor|fix|fix\ *|autostart|autostart\ *|update|update\ *|uninstall|uninstall\ *|help)
+        cmd="$choice"; typed=1 ;;
       *) echo "Unknown choice: $choice"; continue ;;
     esac
     echo
-    /bin/bash "$me" $cmd
+    set -f; /bin/bash "$me" $cmd; set +f       # split into words, but no file names for * and ?
     [ -f "$me" ] || return 0                  # uninstalled
     [ "$cmd" = update ] && exec /bin/bash "$me" menu
+    if [ $typed = 1 ]; then echo; continue; fi  # straight to the next command; Enter shows the menu
     read -r -p "Press Enter for the menu. " choice || echo
   done
 }
