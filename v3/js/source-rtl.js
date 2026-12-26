@@ -192,6 +192,8 @@ class RtlSource extends Emitter {
     this.want = c; this.pending = c;
     if (!this.isOpen()) return Promise.resolve();
     if (this.tuning) return this.tuning;
+    // already there: the loop below would end before 'this.tuning' is set, and that would block all later tuning
+    if (c === this.center) { this.pending = null; return Promise.resolve(); }
     this.tuning = (async () => {
       try {
         while (this.isOpen() && this.want !== this.center) {

@@ -176,6 +176,30 @@ await run('rtl', async p => {      // like turning the filter control: every wid
   }
   check('sound stays on at every filter width and mode', !bad.length, bad.slice(0, 5));
 });
+await run('rtl', async p => {      // automatic filter width: from the menu and while scanning
+  await p.waitForTimeout(1500); const got = {};
+  const quick = async () => {
+    await p.click('#k_quick'); await p.waitForTimeout(150);
+    const at = await p.evaluate(() => { const h = T.hits.find(x => x.tag === 'mrow:1'), r = T.cv.getBoundingClientRect(), k = r.width / TFT_RECT.w; return { x: r.left + (h.x + h.w / 2 + OX) * k, y: r.top + (h.y + h.h / 2 + OY) * k }; });
+    await p.mouse.click(at.x, at.y); await p.waitForFunction(() => !AF.req, null, { timeout: 6000 }); await p.click('#k_quick');
+  };
+  for (const [k, f, m] of [['wfm', 100000, 'wfm'], ['am', 125000, 'am'], ['fm', 145500, 'fm'], ['empty', 101000, 'wfm']]) {
+    await p.evaluate(([f, m]) => { setMode(m); setFreq(f, { force: true }); }, [f, m]); await p.waitForTimeout(700); await quick(); got[k] = await p.evaluate(() => S.hi);
+  }
+  check('the menu button fits the filter to the signal', got.wfm >= 65000 && got.wfm <= 80000 && got.am === 2000 && got.fm >= 4000 && got.fm <= 6500 && got.empty === 90000, got);
+  await p.evaluate(() => { setMode('wfm'); setFreq(99500, { force: true }); }); await p.waitForTimeout(500); await p.click('#k_scan');
+  await p.waitForFunction(() => SCN.fitted, null, { timeout: 12000 }); await p.waitForTimeout(1000);
+  const s = await p.evaluate(() => { A.an.getFloatTimeDomainData(A.tbuf); let a = 0; for (const v of A.tbuf) a += Math.abs(v); return { f: S.f, hi: S.hi, scan: S.scan, sound: a > 0.01 }; });
+  check('SCAN stops on the station and fits the filter to it', s.f === 100000 && s.hi >= 65000 && s.hi <= 80000 && s.scan === 1 && s.sound, s);
+  await p.evaluate(() => { window.busyNow = () => false; }); await p.waitForFunction(() => S.f !== 100000, null, { timeout: 6000 });
+  const n = await p.evaluate(() => S.hi); check('SCAN searches on with the width from before', n === 90000, n);
+});
+await run('rtl', async p => {      // connected while the frequency was outside the tuner range
+  await p.evaluate(() => { useSim(); setFreq(7100, { force: true }); }); await p.waitForTimeout(600);
+  await p.evaluate(() => cardOpen()); await p.click('#ccRtl'); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await p.waitForTimeout(500);
+  await p.evaluate(() => { setMode('am'); setFreq(125000, { force: true }); }); await p.waitForTimeout(1500);
+  const s = await p.evaluate(state); check('tunes after connecting outside the tuner range', s.src === 'rtl' && s.snr > 10, s);
+});
 { // signal processing must start every time: on Apple silicon it hung in about half of the page loads
   const page = await (await browser.newContext()).newPage(), bad = [];
   for (let i = 0; i < 16; i++) {
