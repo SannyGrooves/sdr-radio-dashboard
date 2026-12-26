@@ -188,7 +188,7 @@
   <tr><th>Sectie</th><th>Instellingen</th></tr>
   <tr><td>BRON</td><td><b>Signaalbron</b> (simulatie / RTL-SDR) &middot; <b>RTL-apparaat</b> &middot; <b>Tuner (gedetecteerd)</b>, bijv. R820T/R820T2 of R828D (RTL-SDR Blog V4) &middot; <b>Afstembereik</b> &middot; <b>Samplerate RTL</b> (250 kS/s, 1,024 &ndash; 3,2 MS/s; standaard 2,048; met "!" boven 2,4 MS/s) &middot; <b>RF-gain RTL</b> (AUTO of 0&ndash;49,6 dB) &middot; <b>PPM-correctie</b> (&minus;150 &hellip; +150) &middot; <b>Bias-T</b> &middot; <b>Direct sampling HF (Q-tak)</b> &middot; <b>Offset-tuning</b> &middot; <b>USB-transfers tegelijk</b> (4, 8 of 12; standaard 8) &middot; <b>Samplerate SIM</b> (256 kS/s, 1,024 of 2,048 MS/s)</td></tr>
   <tr><td>ONTVANGER</td><td><b>Auto filterbreedte</b> (tik op de regel: meet 1&ndash;3 s hoe breed het signaal is en zet het filter op maat; zonder signaal verandert er niets, bij DV ligt de breedte vast), <b>Scan: auto modulatie</b> (AAN: SCAN kiest zelf de modulatie die op de frequentie gebruikelijk is, bijv. WFM bij de FM-omroep, AM in de luchtvaartband, CW/LSB/USB volgens de IARU-bandplannen; UIT: SCAN gebruikt je eigen modus), afstemstap (TS, AUTO per modus), AGC (snel/middel/traag/uit), ruisblanker NB 1/2, NR + niveau, notch + frequentie, beat cancel (ANF), squelch-niveau, CW-toonhoogte, de-emfase WFM 50 &micro;s (Europa) / 75 &micro;s (VS), DV-systeem, audio-uitgang links/beide/rechts</td></tr>
-  <tr><td>SCOPE</td><td>kleurverloop, watervalsnelheid, referentieniveau (<b>AUTO</b> houdt de ruisvloer net boven de onderrand, of vast 0 &hellip; &minus;60 dBm), dynamisch bereik (50&ndash;100 dB), middeling, zenderlabels (simulatie)</td></tr>
+  <tr><td>SCOPE</td><td>kleurverloop, watervalsnelheid, referentieniveau (<b>AUTO</b> houdt de ruisvloer net boven de onderrand, of vast 0 &hellip; &minus;60 dBm), dynamisch bereik (50&ndash;100 dB), middeling, zenderlabels (simulatie), <b>Voorinstellingen in waterval</b> (zie <a href="#waterval">&sect;7</a>)</td></tr>
   <tr><td>OVERIG</td><td>klok lokaal/UTC, sneltoetsen aan/uit, pieptoon, kalibratie-overlay, standaardwaarden herstellen</td></tr>
 </table></div>
 <p><b>QUICK</b> bevat: signaalbron, auto filterbreedte, TS, AGC, NB, NR, notch, squelch, RF-gain (RTL) of samplerate (SIM) en de-emfase.</p>
@@ -286,6 +286,15 @@
   <li><b>Army FM</b> zendt uit op de gewone FM-band en is alleen in Oekra&iuml;ne te horen. In Nederland hoor je daar een Nederlandse zender.</li>
   <li><b>Vliegbases</b> hoor je alleen als er gevlogen wordt en je dicht genoeg bij bent. Frequenties kunnen wijzigen.</li>
   <li><b>Moderne babyfoons</b> (DECT, 2,4 GHz, wifi) zijn digitaal en niet te beluisteren. Sommige babyfoons gebruiken PMR446 of LPD433.</li>
+</ul>
+
+<h3 id="waterval">Banden en voorinstellingen in de waterval</h3>
+<p>Boven in de waterval staat een gekleurde balk met de naam van de band: <b>maritiem</b> blauwgroen, <b>militair</b> rood, <b>luchtvaart</b> oranje, <b>omroep</b> paars, <b>amateur</b> groen, <b>vergunningsvrij</b> geel en netwerken (GSM, wifi) grijs. Een stippellijn is de grens van een band. De voorinstellingen staan onderin als streepje met hun naam; waar ze te dicht op elkaar liggen zie je alleen de streepjes.</p>
+<ul>
+  <li>De waterval toont alleen het stuk dat de bron levert, meestal 1 tot 3 MHz. In het <b>IQ-venster</b> staan daarom links en rechts in de balk de vorige en de volgende band: klik erop om erheen te springen.</li>
+  <li>Klik in het IQ-venster op de naam van een voorinstelling om er precies op af te stemmen; de modus gaat mee.</li>
+  <li><b>Militair</b> (30&ndash;87,5, 138&ndash;144 en 225&ndash;400 MHz) volgt de <a href="https://cept.org/files/9522/NJFA-2021-extract-for-public-disclosure.pdf">NAVO-frequentieafspraak NJFA</a>. Dit zijn bestemmingen: in 30&ndash;87,5 MHz zitten ook burgerdiensten, en in 380&ndash;385 en 390&ndash;395 MHz de hulpdiensten. Waar twee banden overlappen, staat de smalste in de balk.</li>
+  <li>Uitzetten: MENU &rsaquo; SCOPE &rsaquo; <b>Voorinstellingen in waterval</b>.</li>
 </ul>
 
 <h2 id="mobiel">8. Telefoon en tablet</h2>

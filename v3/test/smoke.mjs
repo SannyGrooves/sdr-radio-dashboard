@@ -159,6 +159,19 @@ await run('rtl', async p => {
   check('every preset tunes to its frequency and mode', r.n > 100 && !r.bad.length, r);
   const hint = await p.evaluate(() => { setPreset(PRESETS[2].c[0]); return document.querySelector('#toast').textContent; });
   check('a short wave preset points to direct sampling', /Direct sampling/.test(hint), hint);
+  // band plan in the waterfall: click a preset name, jump to the next band, switch it off
+  const segs = await p.evaluate(() => { const s = bandSegments(), at = f => s.find(x => f >= x.a && f < x.b)?.band.n; return { ok: s.every((x, i) => x.b > x.a && (!i || x.a >= s[i - 1].b)), at: [100000, 125000, 142100, 156800, 300000, 446100, 6215, 150000].map(at) }; });
+  check('the band plan names each band', segs.ok && JSON.stringify(segs.at) === JSON.stringify(['FM-omroep', 'Luchtvaart', 'Militair', 'Marifoon', 'Militair', 'PMR446', 'Maritiem', null]), segs);
+  const mark = async (f, pick) => {
+    await p.evaluate(f => { setMode('fm'); setFreq(f, { force: true }); }, f);
+    await p.waitForFunction(f => Math.abs(WS.center / 1000 - f) < 1000 && WS.hits.length > 2, f, { timeout: 8000 }); await p.waitForTimeout(400);
+    await p.evaluate(() => WS.cv.scrollIntoView({ block: 'center' }));
+    const at = await p.evaluate(k => { const h = WS.hits.at(k), r = WS.cv.getBoundingClientRect(); return [r.left + h[0] + h[2] / 2, r.top + h[1] + h[3] / 2]; }, pick);
+    await p.mouse.click(...at); return p.evaluate(() => [S.f, S.mode]);
+  };
+  const m = { preset: await mark(123300, 2), next: await mark(123300, 1) };
+  const off = await p.evaluate(async () => { S.marks = false; await new Promise(r => setTimeout(r, 500)); const n = WS.hits.length; S.marks = true; return n; });
+  check('names in the waterfall can be clicked and switched off', m.preset[1] === 'am' && [122100, 123175, 123300, 123575].includes(m.preset[0]) && m.next[0] === 142100 && off === 0, { ...m, off });
 });
 const logFile = new URL('../.run/console.log', import.meta.url), flag = new URL('../.run/log-on', import.meta.url);
 const post = headers => fetch(new URL('log', base), { method: 'POST', headers, body: 'smoke\x1b[31m\n' });
