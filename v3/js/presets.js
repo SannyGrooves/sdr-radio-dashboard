@@ -159,18 +159,29 @@ function presetChip(text, title, fn) {
   const el = document.createElement('button'); el.type = 'button'; el.className = 'chip svc'; el.textContent = text; el.title = title;
   el.addEventListener('click', fn); return el;
 }
+/* the last group has the stations found by the autoscan */
+const presetGroup = i => i === PRESETS.length ? scanGroup() : PRESETS[i], CHIPS_MAX = 300;
+let presetShown = null;
 function showPresets(i) {      // a second click on the open group closes it
-  presetOpen = presetOpen === i ? -1 : i;
-  const g = PRESETS[presetOpen], box = $('#presetList'); box.hidden = !g;
-  box.replaceChildren(...(g ? g.c.map(c => presetChip(c[0], fmtFreq(c[1]) + ' MHz ' + c[2].toUpperCase() + ' – ' + c[3], () => setPreset(c))) : []));
+  presetOpen = presetOpen === i ? -1 : i; drawPresets();
+}
+function drawPresets() {
+  const g = presetShown = presetGroup(presetOpen), box = $('#presetList'); box.hidden = !g;
+  box.replaceChildren(...(g ? g.c.slice(0, CHIPS_MAX).map(c => presetChip(c[0], fmtFreq(c[1]) + ' MHz ' + c[2].toUpperCase() + ' – ' + c[3], () => c[4] ? scanRecall(c[4]) : setPreset(c))) : []));
+  if (g && g.c.length > CHIPS_MAX) box.append(presetChip('alle ' + g.c.length + ' in de presetbrowser', '', () => pbShow('scan')));
+  if (g && !g.c.length) box.append('Nog niets gescand. Klik bovenaan op Autoscan om zenders te zoeken.');
   $$('#presetGroups button').forEach((b, k) => b.setAttribute('aria-expanded', k === presetOpen));
   syncPresets();
 }
 function initPresets() {
-  $('#presetGroups').append(...PRESETS.map((g, i) => presetChip(g.n, g.c.length + ' frequenties', () => showPresets(i))));
-  showPresets(-1);
+  $('#presetGroups').append(...PRESETS.map((g, i) => presetChip(g.n, g.c.length + ' frequenties', () => showPresets(i))), presetChip(SCAN_GROUP, '', () => showPresets(PRESETS.length)));
+  $('#presetGroups').lastChild.id = 'scanGroup'; scanPresets();
+}
+function scanPresets() {
+  const b = $('#scanGroup'); if (!b) return;
+  b.title = S.scans.length + ' gevonden met Autoscan'; if (presetOpen === PRESETS.length) drawPresets();
 }
 function syncPresets() {
-  const g = PRESETS[presetOpen]; if (!g) return;
-  [...$('#presetList').children].forEach((b, k) => { const c = g.c[k]; b.classList.toggle('na', !SRC.inRange(c[1] * 1000)); b.classList.toggle('on', Math.abs(S.f - c[1]) < 0.01); });
+  const g = presetShown; if (!g) return;
+  [...$('#presetList').children].forEach((b, k) => { const c = g.c[k]; if (!c || k >= CHIPS_MAX) return; b.classList.toggle('na', !SRC.inRange(c[1] * 1000)); b.classList.toggle('on', Math.abs(S.f - c[1]) < 0.01); });
 }

@@ -145,6 +145,7 @@ body.cal .kn::after{color:#ffd02a;left:50%;top:50%}
 .pbrow.on{background:#1b5d3c;color:#d7ffe8}
 .pbrow.on[aria-selected=true]{box-shadow:inset 3px 0 var(--ok)}
 .pbrow.air .c-t{color:var(--ok)}
+.pbrow.scan .c-n,#scanGroup{color:#2ee66b}      /* the green of the marks in the waterfall */
 .c-f{font-family:Consolas,"Cascadia Mono",monospace}
 #pbEmpty{margin:0;padding:24px;text-align:center;color:var(--dim)}
 #pbFoot{margin-bottom:0}

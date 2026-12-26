@@ -189,7 +189,7 @@
 </div>
 <div class="tw"><table>
   <tr><th>Sectie</th><th>Instellingen</th></tr>
-  <tr><td>GEHEUGEN</td><td><b>Zenders bewaren</b>: staat bij elke start op <b>SAVE LOCAL</b>; het getal is het aantal opgeslagen zenders. Alles wat je met MW opslaat, wordt meteen bewaard en staat er na het stoppen van de server nog. UIT: nieuwe zenders gelden alleen tot je de console sluit; eerder bewaarde zenders blijven staan. <b>Autoscan naar geheugen</b> en <b>Autoscan: bereik</b> (huidige band of alle banden): zie <a href="#autoscan">Autoscan</a>.</td></tr>
+  <tr><td>GEHEUGEN</td><td><b>Zenders bewaren</b>: staat bij elke start op <b>SAVE LOCAL</b>; het getal is het aantal opgeslagen zenders. Alles wat je met MW opslaat, wordt meteen bewaard en staat er na het stoppen van de server nog. UIT: nieuwe zenders gelden alleen tot je de console sluit; eerder bewaarde zenders blijven staan. <b>Autoscan</b> en <b>Autoscan: bereik</b> (huidige band of alle banden): zie <a href="#autoscan">Autoscan</a>.</td></tr>
   <tr><td>BRON</td><td><b>Signaalbron</b> (simulatie / RTL-SDR) &middot; <b>RTL-apparaat</b> &middot; <b>Tuner (gedetecteerd)</b>, bijv. R820T/R820T2 of R828D (RTL-SDR Blog V4) &middot; <b>Afstembereik</b> &middot; <b>Samplerate RTL</b> (250 kS/s, 1,024 &ndash; 3,2 MS/s; standaard 2,048; met "!" boven 2,4 MS/s) &middot; <b>RF-gain RTL</b> (AUTO of 0&ndash;49,6 dB) &middot; <b>PPM-correctie</b> (&minus;150 &hellip; +150) &middot; <b>Bias-T</b> &middot; <b>Direct sampling HF (Q-tak)</b> &middot; <b>Offset-tuning</b> &middot; <b>USB-transfers tegelijk</b> (4, 8 of 12; standaard 8) &middot; <b>Samplerate SIM</b> (256 kS/s, 1,024 of 2,048 MS/s)</td></tr>
   <tr><td>ONTVANGER</td><td><b>Auto filterbreedte</b> (tik op de regel: meet 1&ndash;3 s hoe breed het signaal is en zet het filter op maat; zonder signaal verandert er niets, bij DV ligt de breedte vast), <b>Scan: auto modulatie</b> (AAN: SCAN kiest zelf de modulatie die op de frequentie gebruikelijk is, bijv. WFM bij de FM-omroep, AM in de luchtvaartband, CW/LSB/USB volgens de IARU-bandplannen; UIT: SCAN gebruikt je eigen modus), afstemstap (TS, AUTO per modus), AGC (snel/middel/traag/uit), ruisblanker NB 1/2, NR + niveau, notch + frequentie, beat cancel (ANF), squelch-niveau, CW-toonhoogte, de-emfase WFM 50 &micro;s (Europa) / 75 &micro;s (VS), DV-systeem, audio-uitgang links/beide/rechts</td></tr>
   <tr><td>SCOPE</td><td>kleurverloop, watervalsnelheid, referentieniveau (<b>AUTO</b> houdt de ruisvloer net boven de onderrand, of vast 0 &hellip; &minus;60 dBm), dynamisch bereik (50&ndash;100 dB), middeling, zenderlabels (simulatie), <b>Voorinstellingen in waterval</b> (zie <a href="#waterval">&sect;7</a>)</td></tr>
@@ -310,7 +310,7 @@
 </ol>
 <ul>
   <li><b>Zoeken</b> gaat op naam, land, taal, zendplaats en roepnaam, en op frequentie in kHz of MHz (<code>9650</code> of <code>9,65</code>). Meer woorden maken de lijst korter.</li>
-  <li><b>Filters</b>: band, taal, land en <b>nu in de lucht</b> (volgens de tijden, dagen en datums in de lijst, in UTC). Klik op een kolomkop om te sorteren, nog een keer voor andersom.</li>
+  <li><b>Filters</b>: herkomst (<b>scanned signals</b> van <a href="#autoscan">Autoscan</a>, voorinstellingen, bibliotheek of eigen lijst), band, taal, land en <b>nu in de lucht</b> (volgens de tijden, dagen en datums in de lijst, in UTC). Klik op een kolomkop om te sorteren, nog een keer voor andersom.</li>
   <li><b>Afstemmen</b>: klik op een regel, of gebruik <b>Vorige</b> en <b>Volgende</b>. In de lijst werken ook <kbd>&uarr;</kbd> <kbd>&darr;</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> en <kbd>Enter</kbd>.</li>
   <li><b>Kleuren</b>: groene regel = hier luister je nu, groene tijd = nu in de lucht, grijs = nu niet in de lucht of buiten bereik van de bron.</li>
   <li><b>DRM</b> en digitale signalen staan in de lijst, maar de console kan ze niet decoderen.</li>
@@ -327,15 +327,16 @@
 </ul>
 
 <h3 id="autoscan">Autoscan: zenders zoeken en bewaren</h3>
-<p>Met <b>Autoscan</b> zoekt de console zo lang je wilt door, ook uren achter elkaar, en bewaart elke gevonden zender zelf in het geheugen, met frequentie, modus en passend filter.</p>
+<p>Met <b>Autoscan</b> zoekt de console zo lang je wilt door, ook uren achter elkaar, en bewaart elke gevonden zender zelf in de groep <b>scanned signals</b>, met frequentie, modus en passend filter. Die groep staat los van de geheugens die je met MW opslaat.</p>
 <ol>
-  <li>Verbind de RTL-SDR en kies een band. In de simulatie werkt Autoscan niet, zodat er geen verzonnen zenders in je geheugen komen.</li>
+  <li>Verbind de RTL-SDR en kies een band. In de simulatie werkt Autoscan niet, zodat er geen verzonnen zenders in de groep komen.</li>
   <li>Klik bovenaan op <b>Autoscan</b> (sneltoets <kbd>A</kbd>; compact: de knop onder het scherm). De balk onderaan toont waar hij zoekt en hoeveel nieuwe zenders er zijn bewaard.</li>
   <li>Wil je meer dan de huidige band? Kies in de balk <b>Alle banden</b>: dan neemt hij alle banden die de tuner ontvangt na elkaar, behalve DAB, GSM en Wi-Fi.</li>
-  <li>Klik op <b>Stoppen</b> als je terug bent. EXIT, SCAN en zelf afstemmen stoppen hem ook. <b>Beluister de eerste</b> gaat naar de eerste nieuwe zender; met M-CH DIAL en de hoofdknop loop je door de rest.</li>
+  <li>Klik op <b>Stoppen</b> als je terug bent. EXIT, SCAN en zelf afstemmen stoppen hem ook. <b>Bekijk scanned signals</b> toont alle gevonden zenders in de presetbrowser; klik op een regel om te luisteren.</li>
 </ol>
 <ul>
-  <li>Een zender die al in het geheugen staat, wordt niet nog eens bewaard. Elke zender wordt meteen bij het vinden opgeslagen, dus je verliest niets als de browser sluit.</li>
+  <li><b>Terugvinden</b>: kies <b>scanned signals</b> bij Voorinstellingen, of in de <a href="#presetbrowser">Presetbrowser</a> in de keuzelijst met <i>alle presets</i>. Zenders die een eerdere versie in het geheugen zette, staan er vanzelf ook in.</li>
+  <li>Een zender die al in de groep staat, wordt niet nog eens bewaard. Elke zender wordt meteen bij het vinden opgeslagen, dus je verliest niets als de browser sluit.</li>
   <li>Laat het tabblad open en de computer aan. Zolang het tabblad zichtbaar is, vraagt de console de computer om wakker te blijven; met een dichte laptop stopt het zoeken.</li>
   <li>Valt de dongle weg, dan wacht Autoscan en probeert hij elke minuut opnieuw te verbinden.</li>
   <li>Ook een sterke storing kan als zender worden bewaard.</li>

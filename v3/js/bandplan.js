@@ -43,9 +43,9 @@ function presetPoints() {
 const MARK_AUTO = '#2ee66b';
 function markPoints(lo, hi) {
   const there = p => p.f >= lo && p.f <= hi, own = presetPoints().filter(there), taken = new Set();
-  const found = S.mems.filter(m => m.auto && there(m)).sort((a, b) => a.f - b.f).map(m => {
-    const p = own.find(p => Math.abs(p.f - m.f) <= 1); if (p) taken.add(p);
-    return { f: m.f, t: p ? p.t : String(+(m.f / 1000).toFixed(4)).replace('.', ','), auto: true, go: () => { S.scan = 0; memRecall(S.mems.indexOf(m)); } };
+  const found = S.scans.filter(there).sort((a, b) => a.f - b.f).map(m => {
+    const p = scanPreset(m); if (p) taken.add(p);
+    return { f: m.f, t: p ? p.t : scanMhz(m), auto: true, go: () => scanRecall(m) };
   });
   return found.concat(own.filter(p => !taken.has(p)).map(p => ({ f: p.f, t: p.t, go: () => setPreset(p.c) })));
 }

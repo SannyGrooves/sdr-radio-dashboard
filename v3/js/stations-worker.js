@@ -185,11 +185,11 @@ function store(mode, fn) {
 }
 
 /* ---------- searching ---------- */
-let own = [], lib = [], list = null, all = [], keys = [], orders = {}, view = [];
+let own = [], scans = [], lib = [], list = null, all = [], keys = [], orders = {}, view = [];
 const coll = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function rebuild() {
-  all = own.concat(lib, list ? list.rows : []); orders = {}; view = [];
+  all = own.concat(scans, lib, list ? list.rows : []); orders = {}; view = [];
   keys = all.map(r => plain([r.n, r.lang, r.tgt, r.loc, r.cty, r.adm, r.call, r.rem, r.mod || r.m, r.g || ''].join(' ')));
 }
 function order(col) {
@@ -200,7 +200,7 @@ function order(col) {
   const names = [...new Set(all.map(r => r[col] || ''))].sort((a, b) => !a - !b || coll.compare(a, b)), rank = new Map(names.map((n, i) => [n, i])), rk = all.map(r => rank.get(r[col] || ''));
   return orders[col] = o.sort((a, b) => rk[a] - rk[b] || f(a, b));
 }
-const source = i => i < own.length ? 'own' : i < own.length + lib.length ? 'lib' : 'list';
+const source = i => i < own.length ? 'own' : (i -= own.length) < scans.length ? 'scan' : i - scans.length < lib.length ? 'lib' : 'list';
 function clock(ms) {
   const n = new Date(ms), p = new Date(ms - 864e5), num = x => x.getUTCFullYear() * 10000 + (x.getUTCMonth() + 1) * 100 + x.getUTCDate();
   return { min: n.getUTCHours() * 60 + n.getUTCMinutes(), day: 1 << n.getUTCDay(), prev: 1 << p.getUTCDay(), date: num(n), prevDate: num(p) };
@@ -227,13 +227,14 @@ function query(q) {
   view = out; return { count: out.length, total: all.length };
 }
 function facet(col) { const n = new Map(); for (const r of all) if (r[col]) n.set(r[col], (n.get(r[col]) || 0) + 1); return [...n].sort((a, b) => coll.compare(a[0], b[0])); }
-const info = () => ({ lib: lib.length, list: list && { name: list.name, date: list.date, count: list.rows.length, bad: list.bad }, lang: facet('lang'), cty: facet('cty') });
+const info = () => ({ scans: scans.length, lib: lib.length, list: list && { name: list.name, date: list.date, count: list.rows.length, bad: list.bad }, lang: facet('lang'), cty: facet('cty') });
 
 const CALLS = {
   async init(presets) {
     own = presets; let failed = '';
     try { const f = await fetch('../data/library.csv'); if (!f.ok) throw new Error('HTTP ' + f.status); lib = (await importFile(await f.blob(), 'library.csv', () => {})).rows; } catch (e) { console.error('library', String(e)); }      // the rest works without it
     try { list = await store('readonly', s => s.get('list')) || null; } catch (e) { failed = String(e); } rebuild(); return { ...info(), failed }; },
+  scans(rows) { scans = rows; rebuild(); return info(); },      // found by the autoscan
   async load(file) {
     const l = await importFile(file, file.name, n => postMessage({ progress: n })); list = l; rebuild();
     let kept = true; try { await store('readwrite', s => s.put(l, 'list')); } catch (e) { kept = false; }

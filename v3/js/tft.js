@@ -159,7 +159,7 @@ function menuItems(kind) {
   const rateTxt = r => r >= 1e6 ? (r / 1e6).toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',') + ' MS/s' + (r > RTL_RATE_WARN ? ' !' : '') : (r / 1000) + ' kS/s';
   const I = {
     msave: { ...opt('Zenders bewaren', ['UIT', 'SAVE LOCAL · ' + S.mems.length], () => S.memSave ? 1 : 0, i => memSetSave(!!i)), noDial: true },
-    auto: { n: 'Autoscan naar geheugen', noDial: true, act: true, get: () => AS.on ? 'AAN · ' + AS.n + ' nieuw' : 'tik om te starten', step: () => autoToggle() },
+    auto: { n: 'Autoscan', noDial: true, act: true, get: () => AS.on ? 'AAN · ' + AS.n + ' nieuw' : 'tik om te starten', step: () => autoToggle() },
     autoa: opt('Autoscan: bereik', ['HUIDIGE BAND', 'ALLE BANDEN'], () => S.autoAll ? 1 : 0, i => autoSetAll(!!i)),
     src: { n: 'Signaalbron', noDial: true, get: () => rtl ? 'RTL-SDR' : 'SIMULATIE', step: () => { menuClose(); if (rtl) useSim(true); else connectRtl(); } },
     dev: info('RTL-apparaat', () => ri.name || (rtl ? '?' : 'niet verbonden')),

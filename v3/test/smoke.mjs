@@ -290,7 +290,7 @@ await run('rtl', async p => {      // SCAN picks the modulation that is usual on
   check('the usual modulation per frequency', m.join() === 'cw,am,am,cw,usb,lsb,cw,lsb,usb,cw,cw,usb,fm,usb,fm,fm,wfm,am,am,cw,usb,fm,fm,am,am,usb,fm', m);
 });
 await run('rtl', async p => {      // autoscan: finds, stores and goes on by itself
-  await p.waitForTimeout(1500); const got = {}, mems = () => p.evaluate(() => S.mems.map(m => m.f + ' ' + m.mode).sort().join());
+  await p.waitForTimeout(1500); const got = {}, mems = () => p.evaluate(() => S.scans.map(m => m.f + ' ' + m.mode).sort().join());
   const part = (f, lo, hi) => p.evaluate(([f, lo, hi]) => { setFreq(f, { force: true, scan: true }); SCN.lo = lo; SCN.hi = hi; }, [f, lo, hi]);      // a small piece of the band, to save time
   const until = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 40000 });
   await p.evaluate(() => { setMode('wfm'); setFreq(99500, { force: true }); }); await p.waitForTimeout(500);
@@ -302,16 +302,16 @@ await run('rtl', async p => {      // autoscan: finds, stores and goes on by its
   got.file = JSON.parse(readFileSync(memFile, 'utf8')).map(m => m.f + ' ' + m.mode).sort().join();
   // in the waterfall: green for found stations, also after a reload; white for presets and stations stored by hand
   await p.reload(); await p.waitForTimeout(1500); got.green = await p.evaluate(() => { S.mems.push(Object.assign(snapshot(), { f: 100500 })); return markPoints(99000, 101000).filter(m => m.auto).map(m => m.t).join(' '); });
-  got.preset = await p.evaluate(() => { const c = presetPoints().find(x => x.f > 118000); S.mems.push(Object.assign(snapshot(), { f: c.f, mode: 'am', auto: 1 })); const l = markPoints(c.f - 1, c.f + 1); l.find(m => m.auto).go(); return [l.filter(m => m.f === c.f).length, l[0].auto, l[0].t === c.t, S.f === c.f, S.memMode]; });
-  await p.evaluate(() => { S.mems = []; localStorage.clear(); S.memSave = false; }); rmSync(memFile, { force: true });
-  const two = '100000 wfm,100300 wfm', all = two + ',125000 am', want = { twice: two, lost: two, hidden: all, end: [false, 0, 'Autoscan gestopt na x: 3 nieuwe zenders bewaard (geheugen 01-01 t/m 01-03)'], file: all, green: '100 100,3', preset: [1, true, true, true, true] };
+  got.preset = await p.evaluate(() => { const c = presetPoints().find(x => x.f > 118000); S.scans.push(Object.assign(snapshot(), { f: c.f, mode: 'am', auto: 1 })); const l = markPoints(c.f - 1, c.f + 1); l.find(m => m.auto).go(); return [l.filter(m => m.f === c.f).length, l[0].auto, l[0].t === c.t, S.f === c.f, S.memMode]; });
+  await p.evaluate(() => { S.mems = []; localStorage.clear(); S.scans = []; S.memSave = false; }); rmSync(memFile, { force: true });
+  const two = '100000 wfm,100300 wfm', all = two + ',125000 am', want = { twice: two, lost: two, hidden: all, end: [false, 0, 'Autoscan gestopt na x: 3 nieuwe zenders bewaard in scanned signals'], file: all, green: '100 100,3', preset: [1, true, true, true, false] };
   check('autoscan stores every station once, also without the page in sight, and never those of the simulation', Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])), got);
 });
 await run('rtl', async p => {      // autoscan over all bands, and the ways to stop it
   await p.waitForTimeout(1500); const got = {};
   await p.evaluate(() => { S.autoAll = true; setMode('wfm'); setFreq(107900, { force: true }); }); await p.waitForTimeout(500); await p.keyboard.press('A');
   await p.waitForFunction(() => S.f >= 118000 && S.f < 119000, null, { timeout: 15000 }); got.next = await p.evaluate(() => [S.mode, SCN.lo, SCN.hi]);
-  await p.click('#k_exit'); await p.waitForTimeout(300); got.exit = await p.evaluate(() => [AS.on, S.scan, S.mems.length]);
+  await p.click('#k_exit'); await p.waitForTimeout(300); got.exit = await p.evaluate(() => [AS.on, S.scan, S.scans.length]);
   got.bands = await p.evaluate(() => { const l = autoBands().map(b => b.n); return [l[0], l.at(-1), l.includes('DAB')]; });
   await p.evaluate(() => useSim(true)); await p.click('#autoBtn'); got.sim = await p.evaluate(() => [AS.on, document.querySelector('#srcDlg').open]);
   check('autoscan goes through all bands, stops with EXIT and needs the dongle', JSON.stringify(got) === '{"next":["am",118000,137000],"exit":[false,0,0],"bands":["12m","23cm",false],"sim":[false,true]}', got);
@@ -372,6 +372,22 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   const three = '100000,100300,125000';
   check('stations are stored by themselves and come back', got.item === 'SAVE LOCAL · 0' && got.reload === three && got.otherBrowser === three && got.file === three + ',145500', got);
   check('SAVE LOCAL off keeps what was stored, and is on again at the next start', got.off === '7100,' + three && got.afterOff === three && got.onAgain, got);
+}
+{ // 'scanned signals': apart from the memories, also when an earlier version stored them there
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), p = await ctx.newPage(), errs = [], got = {}; p.on('pageerror', e => errs.push(e.message));
+  const st = (f, mode, hi, auto) => ({ f, mode, dv: 'dstar', fil: 1, lo: 50, hi, cwW: 500, shift: 0, ...(auto ? { auto: 1 } : {}) }), old = [st(98700, 'wfm', 71000, 1), st(7100, 'am', 3000), st(122100, 'am', 2300, 1)];
+  rmSync(memFile, { force: true }); await ctx.addInitScript(o => { if (!localStorage.getItem('ic-r8600-sdr-console-v3')) localStorage.setItem('ic-r8600-sdr-console-v3', JSON.stringify({ mems: o, memIdx: 1 })); }, old);
+  const lists = () => p.evaluate(() => [S.mems.map(m => m.f).join(), S.scans.map(m => m.f).join(), S.memIdx]), sel = () => p.evaluate(() => [PB.count, PB.rows.filter(r => r.r).map(r => r.r.n).join()]);
+  await p.goto(url); await p.click('#ccSim'); await p.waitForFunction(() => PB.info && PB.info.scans === 2, null, { timeout: 25000 }); got.moved = await lists();
+  got.option = await p.evaluate(() => [...document.querySelector('#pbSrc').options].map(o => o.text)[1]); await p.selectOption('#pbSrc', 'scan'); await p.waitForTimeout(500); got.browser = await sel();
+  await p.click('.pbrow:not([hidden])'); await p.waitForTimeout(300); got.tuned = await p.evaluate(() => [S.f, S.mode, S.hi]);
+  await p.evaluate(() => { memStore(); S.scans.push(Object.assign(snapshot(), { f: 99100, auto: 1 })); scansChanged(); return memSaveAll(); }); await p.waitForFunction(() => PB.info.scans === 3, null, { timeout: 10000 }); await p.waitForTimeout(500); got.more = await sel();
+  await p.click('#scanGroup'); got.chips = await p.evaluate(() => [...document.querySelector('#presetList').children].map(b => b.textContent).join()); await p.click('#presetList button:nth-child(2)'); got.chip = await p.evaluate(() => [S.f, S.hi]);
+  await p.reload(); await p.waitForTimeout(1000); got.reload = await lists(); got.file = JSON.parse(readFileSync(memFile, 'utf8')).length; rmSync(memFile, { force: true });
+  const name = await p.evaluate(() => presetPoints().find(x => x.f === 122100).t);
+  const want = { moved: ['7100', '98700,122100', 0], option: 'scanned signals (2)', browser: [2, '98,7,' + name], tuned: [98700, 'wfm', 71000], more: [3, '98,7,99,1,' + name], chips: '98,7,99,1,' + name, chip: [99100, 71000], reload: ['7100,98700', '98700,122100,99100', 1], file: 5 };
+  const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k])).map(k => [k, got[k], want[k]]);
+  check("'scanned signals' is a group of its own, apart from the memories", !bad.length && !errs.length, bad.length || errs.length ? { bad, errs } : got); await ctx.close();
 }
 { // the library that comes with the console
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), p = await ctx.newPage(), errs = [], got = {}; p.on('pageerror', e => errs.push(e.message));

@@ -1,5 +1,5 @@
-/* stations.js – the preset browser at the bottom of the page: the presets of presets.js, the library in
- * data/library.csv, plus a list that the user reads in (the ILGRadio database: up to 90,000 lines). The data and the searching are in stations-worker.js; here only the
+/* stations.js – the preset browser at the bottom of the page: the presets of presets.js, the stations found
+ * by the autoscan, the library in data/library.csv, plus a list that the user reads in (the ILGRadio database: up to 90,000 lines). The data and the searching are in stations-worker.js; here only the
  * rows that are in sight exist as elements, so the length of the list makes no difference. */
 'use strict';
 
@@ -36,8 +36,8 @@ function pbOptions(sel, first, list) {      // [value, text] pairs; keeps the ch
 function pbInfo(i) {
   PB.info = i; const l = i.list, has = v => v.map(([n, k]) => [n, n + ' (' + k + ')']);
   pbOptions($('#pbLang'), 'alle talen', has(i.lang)); pbOptions($('#pbCty'), 'alle landen', has(i.cty));
-  $('#pbSrc').hidden = $('#pbLang').hidden = $('#pbCty').hidden = $('#pbNowL').hidden = !l && !i.lib; $('#pbDel').hidden = !l;
-  pbOptions($('#pbSrc'), 'alle presets', [['own', 'alleen voorinstellingen'], ...(i.lib ? [['lib', 'alleen bibliotheek']] : []), ...(l ? [['list', 'alleen ingelezen lijst']] : [])]);
+  $('#pbLang').hidden = $('#pbCty').hidden = $('#pbNowL').hidden = !l && !i.lib; $('#pbDel').hidden = !l;
+  pbOptions($('#pbSrc'), 'alle presets', [['scan', SCAN_GROUP + ' (' + i.scans.toLocaleString('nl') + ')'], ['own', 'alleen voorinstellingen'], ...(i.lib ? [['lib', 'alleen bibliotheek']] : []), ...(l ? [['list', 'alleen ingelezen lijst']] : [])]);
   if (!l && !i.lib) $('#pbNow').checked = false;
   $('#pbHelp').hidden = !!l; $('#pbDel').textContent = 'Lijst wissen'; $('#pbLoad').textContent = l ? 'Andere lijst inlezen' : 'ILGRadio-lijst inlezen';
   pbNote(l ? l.name + ' · ' + l.count.toLocaleString('nl') + ' zenders · ingelezen op ' + new Date(l.date).toLocaleDateString('nl') + (l.bad ? ' · ' + l.bad + ' regels zonder geldige frequentie overgeslagen' : '') : '');
@@ -54,8 +54,17 @@ async function pbSearch(keep) {      // keep: stay at the same place, for the re
   if (!keep) { PB.sel = -1; $('#pbList').scrollTop = 0; } else if (PB.sel >= r.count) PB.sel = -1;
   $('#pbCount').textContent = r.count === r.total ? r.total.toLocaleString('nl') + ' presets' : r.count.toLocaleString('nl') + ' van ' + r.total.toLocaleString('nl') + ' presets';
   $('#pbEmpty').hidden = r.count > 0;
+  setText($('#pbEmpty'), $('#pbSrc').value === 'scan' && !S.scans.length ? 'Nog niets gescand. Klik bovenaan op Autoscan om zenders te zoeken.' : 'Geen presets gevonden. Wis de filters of zoek op iets anders.');
   pbDraw();
 }
+/* a preset in the form of the worker */
+const pbOwn = (g, c) => ({ f: c[1], n: (g.s ? g.s + ' ' : '') + c[0], m: c[2], mod: MODE_NAME[c[2]], t0: -1, t1: -1, d: 0, a: 0, b: 0, st: '', lang: '', tgt: '', loc: '', cty: '', adm: '', pw: 0, call: '', rem: c[3], g: g.n });
+async function pbScans() {
+  if (!PB.info) return;
+  const g = scanGroup();
+  try { pbInfo(await PB.call('scans', g.c.map(c => ({ ...pbOwn(g, c), scan: true })))); await pbSearch(true); } catch (e) { pbNote(e.message, true); }
+}
+async function pbShow(src) { await pbReset(); $('#pbSrc').value = src; await pbSearch(); $('#browser').scrollIntoView({ behavior: 'smooth' }); }
 function pbReset() { for (const id of ['#pbQ', '#pbSrc', '#pbBand', '#pbLang', '#pbCty']) $(id).value = ''; $('#pbNow').checked = false; return pbSearch(); }
 const pbSoon = () => { clearTimeout(PB.timer); PB.timer = setTimeout(pbSearch, 120); };
 async function pbPage(n) {      // rows n*PB_PAGE and on, from the worker
@@ -89,7 +98,7 @@ function pbDraw() {
     const time = r && r.t0 >= 0 ? pbTime(r.t0) + '–' + pbTime(r.t1) : '', where = r ? r.g ? r.g + ' · ' + r.rem : [r.loc, r.cty].filter(Boolean).join(', ') : '';
     const text = r ? [pbFreq(r.f), r.n, time, r.lang, r.tgt, where, r.mod || MODE_NAME[pbMode(r)]] : ['…', '', '', '', '', '', ''];
     text.forEach((t, j) => setText(c[j], t));
-    el.classList.toggle('off', !!r && r.on === false); el.classList.toggle('air', !!r && r.on === true);
+    el.classList.toggle('off', !!r && r.on === false); el.classList.toggle('air', !!r && r.on === true); el.classList.toggle('scan', !!r && !!r.scan);
     el.title = r ? [r.n, pbFreq(r.f) + ' ' + (r.mod || MODE_NAME[pbMode(r)]), time && time + ' UTC' + (pbDays(r.d) ? ' (' + pbDays(r.d) + ')' : '') + (r.on ? ', nu in de lucht' : ''), r.lang, r.tgt && 'naar ' + r.tgt, where, r.pw && r.pw + ' kW', r.call, r.g ? '' : r.rem, r.st === 'I' && 'inactief'].filter(Boolean).join('\n') : '';
   });
   const a = $('#pbList'); if (PB.sel >= 0) a.setAttribute('aria-activedescendant', 'pb' + PB.sel); else a.removeAttribute('aria-activedescendant');
@@ -105,7 +114,7 @@ function pbSelect(i, center) {
   if (center) box.scrollTop = y - (box.clientHeight - H) / 2; else if (y < box.scrollTop) box.scrollTop = y; else if (y + H > box.scrollTop + box.clientHeight) box.scrollTop = y + H - box.clientHeight;
   pbDraw();
 }
-async function pbTune(i) { pbSelect(i); const r = await pbRow(PB.sel); if (r) setPreset([r.n, r.f, pbMode(r)]); }
+async function pbTune(i) { pbSelect(i); const r = await pbRow(PB.sel); if (!r) return; const m = r.scan && S.scans.find(m => m.f === r.f && m.mode === r.m); if (m) scanRecall(m); else setPreset([r.n, r.f, pbMode(r)]); }
 async function pbHere() { const i = await PB.call('near', S.f); if (i >= 0) pbSelect(i, true); }
 async function pbStep(d) {      // previous / next: from the chosen row, or else from the frequency you are on
   if (!PB.count) return;
@@ -162,6 +171,6 @@ async function initBrowser() {
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) card.classList.remove('drop'); });
   window.addEventListener('drop', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); card.classList.remove('drop'); if (card.contains(e.target)) pbImport(e.dataTransfer.files[0]); });
   setInterval(() => { if (PB.info && (PB.info.lib || PB.info.list) && !document.hidden && !PB.busy) pbSearch(true); }, 60000);      // what is on the air changes
-  const own = PRESETS.flatMap(g => g.c.map(c => ({ f: c[1], n: (g.s ? g.s + ' ' : '') + c[0], m: c[2], mod: MODE_NAME[c[2]], t0: -1, t1: -1, d: 0, a: 0, b: 0, st: '', lang: '', tgt: '', loc: '', cty: '', adm: '', pw: 0, call: '', rem: c[3], g: g.n })));
-  try { pbInfo(await PB.call('init', own)); await pbSearch(); } catch (e) { pbNote(e.message, true); }
+  const own = PRESETS.flatMap(g => g.c.map(c => pbOwn(g, c)));
+  try { pbInfo(await PB.call('init', own)); await pbSearch(); if (S.scans.length) pbScans(); } catch (e) { pbNote(e.message, true); }
 }
