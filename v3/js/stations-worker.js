@@ -8,10 +8,11 @@
 'use strict';
 
 const MAX_ROWS = 300000;
-const COLUMNS = {      // our name: the names in the file
-  f: ['FREQ', 'FREQUENCY', 'FREQUENTIE', 'KHZ'], mhz: ['MHZ'], n: ['STATION', 'NAME', 'NAAM', 'ZENDER'], utc: ['UTC', 'TIME', 'TIJD'], start: ['START'], stop: ['STOP'],
-  days: ['DAYS', 'DAGEN'], lang: ['LANGUAGE', 'TAAL'], tgt: ['TARGET', 'DOELGEBIED'], loc: ['LOCATION', 'LOCATIE'], pw: ['POWER', 'VERMOGEN'], mod: ['MOD', 'MODE', 'MODUS'], modt: ['MODTYPE', 'MODTYP'],
-  adm: ['ADM', 'ITU'], cty: ['COUNTRY', 'LAND'], call: ['CALL', 'CALLSIGN'], rem: ['REMARKS', 'OPMERKING'], note: ['NOTES', 'PROGRAM'], st: ['STATUS'], from: ['FDATE'], to: ['TDATE']
+const NO_COLS = 'De kolommen FREQ en STATION ontbreken in de eerste rij. Kies het dBASE- of CSV-bestand van ILGRadio.';
+const COLUMNS = {      // our name: the names in the file; the longer ones are those of the ILGRadio CSV
+  f: /^(FREQ|FREQUENCY|FREQUENTIE|KHZ|FREQKHZ)$/, mhz: /^MHZ$/, n: /^(STATION\b.*|NAME|NAAM|ZENDER)$/, utc: /^(UTC|TIME|TIJD|TIMES?:UTC)$/, start: /^START$/, stop: /^STOP$/,
+  days: /^(DAYS|DAGEN)$/, lang: /^(LANGUAGE|TAAL)$/, tgt: /^(TARGET|DOELGEBIED)$/, loc: /^(LOCATION\b.*|LOCATIE)$/, pw: /^(POWER|POWERKW|VERMOGEN)$/, mod: /^(MOD|M|MODE|MODUS)$/, modt: /^MODTYPE?$/,
+  adm: /^(ADM|ITU)$/, cty: /^(COUNTRY\b.*|LAND)$/, call: /^(CALL\b.*|CALLSIGN)$/, rem: /^(REMARKS\b.*|OPMERKING)$/, note: /^(NOTES\b.*|PROGRAM)$/, st: /^(STATUS|S)$/, from: /^FDATE$/, to: /^TDATE$/
 };
 
 /* ---------- reading files ---------- */
@@ -60,7 +61,7 @@ async function readFile(blob, name, row, depth = 0) {
 }
 function readDbf(u, row) {
   if (u.length < 65) throw new ImportError('Het dBASE-bestand is leeg of beschadigd.');
-  const v = new DataView(u.buffer), n = v.getUint32(4, true), hl = v.getUint16(8, true), rl = v.getUint16(10, true), dos = [0, 1, 2].includes(u[29]), cols = [], dec = new TextDecoder('windows-1252');
+  const v = new DataView(u.buffer), n = v.getUint32(4, true), hl = v.getUint16(8, true), rl = v.getUint16(10, true), dos = u[29] < 32 && u[29] !== 3, cols = [], dec = new TextDecoder('windows-1252');
   for (let p = 32, at = 1; p + 32 <= hl && u[p] !== 13; p += 32) { const len = u[p + 16]; cols.push([dec.decode(u.subarray(p, p + 11)).split('\0')[0], at, at + len]); at += len; }
   if (!cols.length || !rl) throw new ImportError('Het dBASE-bestand is beschadigd.');
   row(cols.map(c => c[0]));
@@ -72,7 +73,7 @@ function readDbf(u, row) {
 }
 function readCsv(u, row) {
   let s; const enc = u[0] === 0xff && u[1] === 0xfe ? 'utf-16le' : 'utf-8';
-  try { s = new TextDecoder(enc, { fatal: true }).decode(u); } catch (e) { s = new TextDecoder('windows-1252').decode(u); }
+  try { s = new TextDecoder(enc, { fatal: true }).decode(u); } catch (e) { s = new TextDecoder('windows-1252').decode(u); let k = 0; for (const b of u) if (b > 127) k += b < 0xa6 ? 1 : -1; if (k > 0) s = dosText(s); }      // written by DOS or by Windows
   const first = s.slice(0, s.search(/[\r\n]|$/)), sep = [';', '\t', '|', ','].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0];
   if (sep[1] < 3) throw new ImportError('Dit bestand heeft geen herkenbare kolommen. Kies het CSV-, dBASE- of Excel-bestand van ILGRadio.');
   const c = sep[0];
@@ -131,37 +132,44 @@ function minutes(s) {
   const m = /^(\d{1,2}):?(\d\d)(?::\d\d)?$/.exec(s) || /^()(\d)$/.exec(s), t = m ? +m[1] * 60 + +m[2] : -1; return t <= 1440 && (!m || +m[2] < 60) ? t : -1;
 }
 function date(s) { const m = /^(\d\d?)(\d\d)(\d\d)$/.exec(s.trim()); return m && +m[1] && +m[2] ? 20000000 + +m[3] * 10000 + +m[2] * 100 + +m[1] : 0; }
+const MOD1 = { A: 'AM', U: 'USB', L: 'LSB', I: 'ISB' };      // the CSV has one letter; D is DRM or another digital signal
+const modName = (s, lang) => { const m = s.toUpperCase(); return m === 'D' ? /^DRM/i.test(lang) ? 'DRM' : 'DIG' : MOD1[m] || m; };
 function modeOf(mod, type, f) {
-  const m = mod.toUpperCase(), t = type.toUpperCase();
+  const m = mod, t = type.toUpperCase();
   if (['USB', 'LSB', 'CW', 'AM', 'WFM'].includes(m)) return m.toLowerCase();
   if (['FM', 'NFM'].includes(m)) return f >= 87500 && f <= 108000 ? 'wfm' : 'fm';
   if (m === 'DRM') return 'am';
   if (['DIG', 'ISB', 'RTTY', 'FSK'].includes(m)) return 'usb';
   return /^A3E/.test(t) ? 'am' : /^A1/.test(t) ? 'cw' : /^[JHR]3E/.test(t) ? 'usb' : '';
 }
-function columns(names) {
-  const up = names.map(n => n.replace(/^\ufeff/, '').trim().toUpperCase()), at = {};
-  for (const k in COLUMNS) { const i = COLUMNS[k].map(n => up.indexOf(n)).find(x => x >= 0); if (i !== undefined) at[k] = i; }
+/* the ILGRadio files have rows of ### between the stations, and in the CSV the column names are spread over the first ones */
+const filler = r => r.slice(1, 5).filter(c => String(c ?? '').startsWith('#')).length > 1;      // only the first columns: ## is also a sign in the hours G00-G23
+function columns(heads) {
+  const at = {}, up = heads.map(h => Array.from(h, n => String(n ?? '').replace(/^\ufeff/, '').replace(/^[#\s]+|[#\s]+$/g, '').toUpperCase()));
+  for (const k in COLUMNS) for (const h of up) { const i = h.findIndex(n => COLUMNS[k].test(n)); if (i >= 0) { at[k] = i; break; } }
   return at;
 }
 async function importFile(blob, name, progress) {
-  let at = null, bad = 0; const rows = [], same = new Map(), t0 = { t: performance.now() };
+  let at = null, bad = 0, said = performance.now(); const heads = [], rows = [], same = new Map();
   const one = s => { s = s.replace(/\s+/g, ' ').trim(); const k = same.get(s); if (k !== undefined) return k; same.set(s, s); return s; };      // every text once in memory
   await readFile(blob, name, r => {
     if (!at) {
-      at = columns(r);
-      if (at.f === undefined && at.mhz === undefined || at.n === undefined) throw new ImportError('De kolommen FREQ en STATION ontbreken in de eerste rij. Kies het CSV-, dBASE- of Excel-bestand van ILGRadio.');
-      return;
+      if (!heads.length || filler(r)) { heads.push(r); return; }
+      at = columns(heads);
+      if (at.f === undefined && at.mhz === undefined || at.n === undefined) throw new ImportError(NO_COLS);
     }
+    if (filler(r)) return;
     const g = k => at[k] === undefined ? '' : one(String(r[at[k]] ?? '')), f = at.f !== undefined ? number(g('f')) : number(g('mhz')) * 1000;
     if (!(f >= 1 && f <= 3e6)) { bad++; return; }
     if (rows.length >= MAX_ROWS) throw new ImportError('Dit bestand heeft meer dan ' + MAX_ROWS.toLocaleString('nl') + ' regels. Dat is te veel voor de console.');
-    const span = /^(\d{1,2}:?\d\d)\s*-\s*(\d{1,2}:?\d\d)$/.exec(g('utc')); let a = minutes(span ? span[1] : g('start')), b = minutes(span ? span[2] : g('stop')); if (a < 0 || b < 0) a = b = -1;
+    const mod = modName(g('mod'), g('lang')), span = /^(\d{1,2}:?\d\d)\s*-\s*(\d{1,2}:?\d\d)$/.exec(g('utc')); let a = minutes(span ? span[1] : g('start')), b = minutes(span ? span[2] : g('stop')); if (a < 0 || b < 0) a = b = -1;
     let d = 0; if (/^[1-7 .\-_]*$/.test(g('days'))) for (const c of g('days')) if (c >= '1' && c <= '7') d |= 1 << (c - 1);
-    rows.push({ f: Math.round(f * 1000) / 1000, n: g('n') || g('call') || '?', m: modeOf(g('mod'), g('modt'), f), mod: g('mod'), t0: a, t1: b, d, a: date(g('from')), b: date(g('to')), st: g('st').toUpperCase(),
+    rows.push({ f: Math.round(f * 1000) / 1000, n: g('n') || g('call') || '?', m: modeOf(mod, g('modt'), f), mod, t0: a, t1: b, d, a: date(g('from')), b: date(g('to')), st: g('st').toUpperCase(),
       lang: g('lang'), tgt: g('tgt'), loc: g('loc'), cty: g('cty') || g('adm'), adm: g('adm'), pw: number(g('pw')) || 0, call: g('call'), rem: one([g('rem'), g('note')].filter(Boolean).join(' · ')) });
-    if (!(rows.length % 2000) && performance.now() - t0.t > 250) { t0.t = performance.now(); progress(rows.length); }
+    if (!(rows.length % 2000) && performance.now() - said > 250) { said = performance.now(); progress(rows.length); }
   });
+  if (!at && heads.length) at = columns(heads);
+  if (at && (at.f === undefined && at.mhz === undefined || at.n === undefined)) throw new ImportError(NO_COLS);
   if (!rows.length) throw new ImportError('Er staan geen zenders in dit bestand.');
   return { name, date: Date.now(), rows, bad };
 }

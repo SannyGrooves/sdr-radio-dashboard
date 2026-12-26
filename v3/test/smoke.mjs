@@ -320,10 +320,14 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   check('SAVE LOCAL off keeps what was stored, and is on again at the next start', got.off === '7100,' + three && got.afterOff === three && got.onAgain, got);
 }
 { // the preset browser: a list as large as the ILGRadio database (made-up stations), as CSV and as dBASE in a zip
-  const cols = [['FREQ', 8], ['STATION', 30], ['UTC', 9], ['DAYS', 7], ['LANGUAGE', 20], ['LOCATION', 26], ['MOD', 3], ['COUNTRY', 18], ['STATUS', 1]], N = 87000;
-  const rows = Array.from({ length: N }, (_, i) => [(300 + (i % 5900) * 5).toFixed(2), 'Test ' + i, '0000-2400', '1234567', i % 2 ? 'Dutch' : 'English', 'Plaats ' + i % 300, 'AM', 'Land ' + i % 190, 'C']);
-  rows[0] = ['9651.00', 'Zürich "Een"; test', '0000-2400', '1234567', 'German', 'Plaats', 'USB', 'Land 1', 'C']; rows[1] = ['9652.00', 'Zürich dicht', '0000-2400', '1234567', 'German', 'Plaats', 'AM', 'Land 1', 'I'];
-  const csv = Buffer.from([cols.map(c => c[0]), ...rows].map(r => r.map(v => /[";]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(';')).join('\r\n'), 'latin1');
+  const cols = [['FREQ', 8], ['STATION', 30], ['UTC', 9], ['DAYS', 7], ['LANGUAGE', 20], ['LOCATION', 26], ['MOD', 3], ['COUNTRY', 18], ['STATUS', 1], ['G00', 2], ['G01', 2], ['G02', 2]], N = 87000;
+  const rows = Array.from({ length: N }, (_, i) => [(300 + (i % 5900) * 5).toFixed(2), 'Test ' + i, '0000-2400', '1234567', i % 2 ? 'Dutch' : 'English', 'Plaats ' + i % 300, 'AM', 'Land ' + i % 190, 'C', '##', '##', '##']);
+  rows[0] = ['9651.00', 'Zürich "Een"; test', '0000-2400', '1234567', 'German', 'Plaats', 'USB', 'Land 1', 'C', '##', '##', '##']; rows[1] = ['9652.00', 'Zürich dicht', '0000-2400', '1234567', 'German', 'Plaats', 'AM', 'Land 1', 'I', '##', '##', '##'];
+  // the CSV as ILGRadio makes it: column names spread over the first rows, rows of ### in between, one letter for the mode
+  const h1 = ['FREQkhz', '##December 23rd 2022 #########', 'TIMES:UTC', '1=Sun  ', 'LANGUAGE   ', 'LOCATION OF TRANSMITTER  ', 'M', 'COUNTRY OF TRANSM.', 'S', ' Start', ' Stop '];
+  const h2 = ['300.0', '##STATION NAME/IDENTIFICATION#', '#TIME:UTC', '#DAYS##', '##LANGUAGE########', '##LOCATION OF TRANSMITTER', 'O', '##COUNTRY#########', '#', '#FDATE', '#TDATE'], fill = ['300.0', ...Array(10).fill('######')];
+  const body = rows.map(r => [...r.slice(0, 9).map((v, i) => i === 6 ? v[0] : v), '', '']); body.splice(500, 0, fill);
+  const csv = Buffer.from([h1, fill, h2, ...body].map(r => r.map(v => /[";]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(';')).join('\r\n'), 'latin1');
   const h = Buffer.alloc(32 + 32 * cols.length + 1), rl = 1 + cols.reduce((a, c) => a + c[1], 0); h[0] = 3; h.writeUInt32LE(N, 4); h.writeUInt16LE(h.length, 8); h.writeUInt16LE(rl, 10); h[29] = 3; h[h.length - 1] = 13;
   cols.forEach(([n, w], i) => { h.write(n + '\0', 32 + 32 * i, 'latin1'); h.write('C', 43 + 32 * i); h[48 + 32 * i] = w; });
   const dbf = Buffer.concat([h, Buffer.from(rows.map(r => ' ' + r.map((v, i) => v.padEnd(cols[i][1])).join('')).join(''), 'latin1')]), z = deflateRawSync(dbf), name = Buffer.from('ilgadata.dbf');
