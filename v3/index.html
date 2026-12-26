@@ -99,7 +99,7 @@
     </div>
     <div class="row" id="pbBar">
       <input id="pbQ" type="text" placeholder="Zoek op naam, frequentie, land, taal …" aria-label="Zoeken in de presets" autocomplete="off" spellcheck="false">
-      <select id="pbSrc" aria-label="Herkomst" hidden><option value="">alle presets</option><option value="own">alleen voorinstellingen</option><option value="list">alleen ingelezen lijst</option></select>
+      <select id="pbSrc" aria-label="Herkomst" hidden><option value="">alle presets</option></select>
       <select id="pbBand" aria-label="Band"></select>
       <select id="pbLang" aria-label="Taal" hidden></select>
       <select id="pbCty" aria-label="Land" hidden></select>
@@ -113,13 +113,13 @@
     <div class="row" id="pbFoot">
       <button class="btn sm" id="pbLoad" type="button">ILGRadio-lijst inlezen</button><button class="btn sm" id="pbDel" type="button" hidden>Lijst wissen</button>
       <input id="pbFile" type="file" accept=".csv,.dbf,.xlsx,.zip" hidden aria-label="Bestand met zenders">
-      <span class="hint" id="pbHelp">Download de lijst met je eigen wachtwoord bij <a href="https://www.ilgradio.com/Download/databases/" target="_blank" rel="noopener">ILGRadio</a> en kies hier het bestand (CSV, dBASE, Excel of zip), of sleep het hierheen.</span>
+      <span class="hint" id="pbHelp">Meer zenders: download de lijst met je eigen wachtwoord bij <a href="https://www.ilgradio.com/Download/databases/" target="_blank" rel="noopener">ILGRadio</a> en kies hier het bestand (CSV, dBASE, Excel of zip), of sleep het hierheen.</span>
       <span class="hint" id="pbNote" role="status"></span>
     </div>
   </section>
 
   <footer>
-    <p>Bedieningspaneel en scherm zijn geïnspireerd op de Icom IC-R8600 (productfoto als achtergrond); dit is geen product van Icom. Met een RTL-SDR-dongle ontvang je echte signalen (24 – 1766 MHz, HF via direct sampling of de RTL-SDR Blog V4); zonder dongle zijn alle signalen synthetisch en in je browser gegenereerd. USB-driver: <a href="https://github.com/jtarrio/webrtlsdr">webrtlsdr</a> 3.0.7 (Apache-2.0), meegeleverd in <code>js/vendor/</code>.</p>
+    <p>Bedieningspaneel en scherm zijn geïnspireerd op de Icom IC-R8600 (productfoto als achtergrond); dit is geen product van Icom. Met een RTL-SDR-dongle ontvang je echte signalen (24 – 1766 MHz, HF via direct sampling of de RTL-SDR Blog V4); zonder dongle zijn alle signalen synthetisch en in je browser gegenereerd. USB-driver: <a href="https://github.com/jtarrio/webrtlsdr">webrtlsdr</a> 3.0.7 (Apache-2.0), meegeleverd in <code>js/vendor/</code>. Zenderbibliotheek: <a href="http://www.eibispace.de/">EiBi</a> (Eike Bierwirth) en <a href="https://ourairports.com/data/">OurAirports</a>.</p>
   </footer>
 </main>
 
