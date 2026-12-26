@@ -85,6 +85,7 @@ v3/
   img/ic-r8600.webp           frontpaneel (1046×426)
   img/doc/*.webp              schermafbeeldingen voor de handleiding (o.a. kalibratie.webp = kalibratiebewijs)
   js/app.js                   status, afstemmen, geheugens, scan, bronwissel, verbindingskaart
+  js/presets.js               voorinstellingen: militair, vliegbases, babyfoons, vrije porto's
   js/rig.js                   hotspots, draaiknoppen, LED's op de foto
   js/tft.js                   het TFT-scherm: meter, frequentie, scope, waterval, MENU, QUICK
   js/mobile.js                compacte weergave (< 900 px) en snelbalk
