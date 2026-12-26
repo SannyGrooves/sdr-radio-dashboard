@@ -73,7 +73,7 @@ class Window:
 
     def send(self, line, *want):
         self.p.write(line + '\r\n')
-        for w in want + ('sdr-console> ',):
+        for w in want + ('sdr-console>',):
             self.want(w)
 
 
@@ -132,7 +132,7 @@ w = Window(app, 'start-windows.bat --no-browser')
 w.want('console running: http://localhost:8765')
 w.want('running at http://localhost:8765')
 w.want('start | stop | status | open | log | doctor | fix | autostart | update | uninstall')
-w.want('sdr-console> ')
+w.want('sdr-console>')
 w.send('sdr-console status', 'Running: http')
 w.send('stop', 'Server stopped')
 w.send('status', 'Not running')
