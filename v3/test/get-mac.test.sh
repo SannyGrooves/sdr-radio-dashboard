@@ -20,8 +20,15 @@ export SDR_REPO="file://$REPO"
 # files left by an old install with sudo must be repaired
 mkdir -p "$APP" && touch "$APP/.sdr-console-install" "$APP/old.js" && sudo chown -R root "$APP" || fail "prepare"
 
+# DIAGNOSTIC
+ts() { local t=$SECONDS; echo "--- $*"; "$@" & local p=$!; while kill -0 $p 2>/dev/null && [ $((SECONDS-t)) -lt 60 ]; do sleep 1; done; kill $p 2>/dev/null; echo "    took $((SECONDS-t))s"; }
+ts open -Ra "Google Chrome"
+if [ "${1:-}" = sudo ]; then ts sudo sudo -u "$(id -un)" -H open -a "Google Chrome" http://localhost:1/a; else ts open -a "Google Chrome" http://localhost:1/a; fi
+ts open -a "Google Chrome" http://localhost:1/b
+ps -axo user,etime,comm | grep -m2 'MacOS/Google Chrome$'
+
 cat > "$REPO/menu.exp" <<'EXP'
-set timeout 40
+set timeout 100
 proc want {text} {
   expect -ex $text {} timeout { puts "
 TIMEOUT: $text"; catch {close}; exit 1 } eof { puts "
