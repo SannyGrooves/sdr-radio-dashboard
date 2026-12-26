@@ -5,5 +5,5 @@ rem Double-click, or no command: a window where you type these commands. All opt
 rem The work is done by tools\sdr-console.ps1. (An empty PSModulePath keeps PowerShell 7 modules out of PowerShell 5.)
 setlocal
 set "PSModulePath="
-rem one line: 'update' may replace this file while it runs
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\sdr-console.ps1" %* & exit /b
+rem one line: 'update' may replace this file while it runs. 'exit /b' without a number would return 0 to cmd /c
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\sdr-console.ps1" %* & if errorlevel 3 (exit /b 3) else if errorlevel 1 (exit /b 1) else exit /b 0
