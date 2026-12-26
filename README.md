@@ -26,6 +26,10 @@ technical notes: [`v3/README.md`](v3/README.md).
 | <img src="v3/img/doc/verbinden.webp" alt="Connect card: Verbind RTL-SDR or Simulatie gebruiken" width="400"> | <img src="v3/img/doc/compact.webp" alt="Compact layout on a phone" width="190"> |
 | **Connect card** on start: *Verbind RTL-SDR* (connect the dongle) or *Simulatie gebruiken* (simulation). The browser only asks for USB access when you click. | **Phones and tablets** (below 900 px) get a compact touch layout with a quick bar and the panel in sections. |
 
+**Preset browser.** At the bottom of the page: search, filter and tune through all presets, plus a station list you load yourself
+(CSV, dBASE, Excel or zip), such as the [ILGRadio database](https://www.ilgradio.com/Download/databases/) with about 87,000 lines.
+That database is not included: you need your own password from ILGRadio.
+
 ---
 
 ## What you need

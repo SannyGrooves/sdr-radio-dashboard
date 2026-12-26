@@ -119,6 +119,46 @@ body.cal .kn::after{color:#ffd02a;left:50%;top:50%}
 .chip[aria-expanded=true]{background:#2a3f4b;border-color:#4b7f9b}
 #presetList{margin-top:8px;padding-top:8px;border-top:1px solid #2a2f3c}
 #presetList[hidden]{display:none}
+
+/* ---- preset browser: every row has the same height, the list only contains the rows in sight ---- */
+#browser{--cols:minmax(104px,.8fr) minmax(130px,2.2fr) 92px minmax(80px,1.2fr) minmax(56px,.7fr) minmax(110px,2.2fr) 56px}
+#browser.drop{outline:2px dashed var(--acc);outline-offset:-4px}
+#browser [hidden]{display:none}
+#pbQ{flex:1 1 240px;min-width:0}
+#pbBar select{max-width:190px}
+.pbcols,.pbrow{display:grid;grid-template-columns:var(--cols);gap:0 10px;padding:0 10px}
+#pbHead{margin-top:8px;padding-right:22px}
+#pbHead button{background:none;border:0;padding:4px 0;color:var(--dim);font:600 12px inherit;font-family:inherit;text-align:left;cursor:pointer;white-space:nowrap}
+#pbHead button:hover,#pbHead [aria-sort$=ending]{color:var(--txt)}
+#pbHead [aria-sort=ascending]::after{content:" \25B4"}
+#pbHead [aria-sort=descending]::after{content:" \25BE"}
+#pbList{--row:28px;position:relative;height:min(420px,60vh);overflow-y:scroll;overflow-anchor:none;background:#0d0f15;border:1px solid var(--line);border-radius:8px}
+#pbList:focus-visible{outline:2px solid #2b6cc4}
+#pbRows{position:relative;overflow:hidden}
+.pbrow{position:absolute;left:0;right:0;top:0;height:var(--row);line-height:var(--row);cursor:pointer;font-size:13px;border-bottom:1px solid #191c25}
+.pbrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbrow:hover{background:#1b2030}
+.pbrow[aria-selected=true]{background:#223a63}
+.pbrow.na,.pbrow.off{color:var(--dim)}
+.pbrow.on{background:#1b5d3c;color:#d7ffe8}
+.pbrow.on[aria-selected=true]{box-shadow:inset 3px 0 var(--ok)}
+.pbrow.air .c-t{color:var(--ok)}
+.c-f{font-family:Consolas,"Cascadia Mono",monospace}
+#pbEmpty{margin:0;padding:24px;text-align:center;color:var(--dim)}
+#pbFoot{margin-bottom:0}
+#pbNote.bad{color:#ffb3a8}
+@media (max-width:760px){      /* two lines per station */
+  #pbHead{display:flex;flex-wrap:wrap;gap:0 14px}
+  #pbHead button{padding:8px 0}
+  #pbHead :is([data-sort=tgt],[data-sort=mod]){display:none}
+  #pbBar select{flex:1 1 40%;max-width:none;min-width:0}
+  #pbQ{flex-basis:100%}
+  #pbList{--row:50px}
+  .pbrow{grid-template:"f n mod" 24px "t loc lang" 20px/104px 1fr auto;line-height:22px;padding-top:3px}
+  .c-f{grid-area:f}.c-n{grid-area:n;font-weight:600}.c-mod{grid-area:mod;text-align:right}.c-t{grid-area:t}.c-loc{grid-area:loc}.c-lang{grid-area:lang;text-align:right;max-width:110px}
+  .pbrow :is(.c-t,.c-loc,.c-lang){font-size:12px;color:var(--dim)}
+  .pbrow .c-tgt{display:none}
+}
 .smbar{position:relative;height:10px;background:#050608;border-radius:4px;overflow:hidden;margin:4px 0}
 .smbar i{position:absolute;left:0;top:0;bottom:0;width:0}
 footer{max-width:1876px;margin:18px auto 0;color:var(--dim);font-size:12px}

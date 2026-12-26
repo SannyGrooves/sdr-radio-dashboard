@@ -4,6 +4,7 @@
  * CHROME=<path> uses that browser instead of the installed Chrome. */
 import { chromium } from 'playwright-core';
 import { readFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 const url = process.argv[2] || 'http://localhost:8765/index.html', base = new URL('.', url), ci = !!process.env.GITHUB_ACTIONS;
 let failed = 0;
 const line = (kind, t) => console.log(ci ? `::${kind} title=${process.platform}::${t}` : t);
@@ -317,6 +318,34 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   const three = '100000,100300,125000';
   check('stations are stored by themselves and come back', got.item === 'SAVE LOCAL · 0' && got.reload === three && got.otherBrowser === three && got.file === three + ',145500', got);
   check('SAVE LOCAL off keeps what was stored, and is on again at the next start', got.off === '7100,' + three && got.afterOff === three && got.onAgain, got);
+}
+{ // the preset browser: a list as large as the ILGRadio database (made-up stations), as CSV and as dBASE in a zip
+  const cols = [['FREQ', 8], ['STATION', 30], ['UTC', 9], ['DAYS', 7], ['LANGUAGE', 20], ['LOCATION', 26], ['MOD', 3], ['COUNTRY', 18], ['STATUS', 1]], N = 87000;
+  const rows = Array.from({ length: N }, (_, i) => [(300 + (i % 5900) * 5).toFixed(2), 'Test ' + i, '0000-2400', '1234567', i % 2 ? 'Dutch' : 'English', 'Plaats ' + i % 300, 'AM', 'Land ' + i % 190, 'C']);
+  rows[0] = ['9651.00', 'Zürich "Een"; test', '0000-2400', '1234567', 'German', 'Plaats', 'USB', 'Land 1', 'C']; rows[1] = ['9652.00', 'Zürich dicht', '0000-2400', '1234567', 'German', 'Plaats', 'AM', 'Land 1', 'I'];
+  const csv = Buffer.from([cols.map(c => c[0]), ...rows].map(r => r.map(v => /[";]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(';')).join('\r\n'), 'latin1');
+  const h = Buffer.alloc(32 + 32 * cols.length + 1), rl = 1 + cols.reduce((a, c) => a + c[1], 0); h[0] = 3; h.writeUInt32LE(N, 4); h.writeUInt16LE(h.length, 8); h.writeUInt16LE(rl, 10); h[29] = 3; h[h.length - 1] = 13;
+  cols.forEach(([n, w], i) => { h.write(n + '\0', 32 + 32 * i, 'latin1'); h.write('C', 43 + 32 * i); h[48 + 32 * i] = w; });
+  const dbf = Buffer.concat([h, Buffer.from(rows.map(r => ' ' + r.map((v, i) => v.padEnd(cols[i][1])).join('')).join(''), 'latin1')]), z = deflateRawSync(dbf), name = Buffer.from('ilgadata.dbf');
+  const loc = Buffer.alloc(30), cen = Buffer.alloc(46), end = Buffer.alloc(22);
+  loc.writeUInt32LE(0x04034b50, 0); cen.writeUInt32LE(0x02014b50, 0); end.writeUInt32LE(0x06054b50, 0);
+  for (const [b, o] of [[loc, 8], [cen, 10]]) { b.writeUInt16LE(8, o); b.writeUInt32LE(z.length, o + 10); b.writeUInt32LE(dbf.length, o + 14); b.writeUInt16LE(name.length, o + 18); }
+  end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + name.length, 12); end.writeUInt32LE(30 + name.length + z.length, 16);
+  const zip = Buffer.concat([loc, name, z, cen, name, end]);
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), p = await ctx.newPage(), errs = [], got = {}; p.on('pageerror', e => errs.push(e.message));
+  const load = async (n, buffer) => { await p.setInputFiles('#pbFile', { name: n, mimeType: '', buffer }); await p.waitForFunction(() => !PB.busy, null, { timeout: 60000 }); return p.evaluate(() => [PB.info.list ? PB.info.list.count : 0, PB.count]); };
+  const search = async t => { await p.fill('#pbQ', t); await p.waitForTimeout(700); return p.evaluate(() => [PB.count, PB.rows.filter(r => r.r).map(r => r.r.n)[0]]); };
+  await p.goto(url); await p.click('#ccSim'); await p.waitForFunction(() => PB.count > 0, null, { timeout: 25000 }); const own = await p.evaluate(() => PB.count);
+  got.wrong = await load('x.csv', Buffer.from('a;b;c\n1;2;3\n')); got.csv = await load('ilgadata.csv', csv); got.name = await search('zurich "een"'); got.freq = await search('9,651');
+  got.zip = await load('ilgaadbf.zip', zip); got.both = await search('zurich'); await p.check('#pbNow'); await p.waitForTimeout(500); got.now = await p.evaluate(() => PB.count);
+  await p.click('.pbrow:not([hidden])'); await p.waitForTimeout(300); got.tuned = await p.evaluate(() => [S.f, S.mode]);
+  await p.click('#pbClear'); await p.waitForTimeout(500); await p.click('#pbHere'); await p.waitForTimeout(500); await p.click('#pbNext'); await p.waitForTimeout(400); got.next = await p.evaluate(() => S.f);
+  await p.focus('#pbList'); await p.keyboard.press('End'); await p.waitForTimeout(500); await p.keyboard.press('Enter'); await p.waitForTimeout(300); got.end = await p.evaluate(() => [S.f, document.querySelectorAll('.pbrow').length < 60]);
+  await p.reload(); await p.waitForFunction(() => PB.count > 0, null, { timeout: 25000 }); got.reload = await p.evaluate(() => PB.count);
+  await p.click('#ccSim'); await p.click('#pbDel'); await p.click('#pbDel'); await p.waitForFunction(n => PB.count === n, own, { timeout: 10000 }).catch(() => {}); got.removed = await p.evaluate(() => PB.count);
+  const want = { wrong: [0, own], csv: [N, N + own], name: [1, 'Zürich "Een"; test'], freq: [1, 'Zürich "Een"; test'], zip: [N, N + own], both: [2, 'Zürich "Een"; test'], now: 1, tuned: [9651, 'usb'], next: 9652, end: [446193.75, true], reload: N + own, removed: own };
+  const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k])).map(k => [k, got[k], want[k]]);
+  check('the preset browser reads, searches, tunes and keeps 87,000 stations', !bad.length && !errs.length, bad.length || errs.length ? { bad, errs } : got); await ctx.close();
 }
 await browser.close();
 process.exit(failed ? 1 : 0);

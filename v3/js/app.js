@@ -820,7 +820,7 @@ function syncChrome() {
   $('#brandDot').classList.toggle('on', S.power);
   const fHz = S.f * 1000;
   $$('#bandChips button').forEach(b => { const B = BANDS[+b.dataset.i]; b.classList.toggle('na', !SRC.inRange(B.f * 1000)); b.classList.toggle('on', S.f >= B.a && S.f <= B.b); });
-  syncPresets();
+  syncPresets(); syncBrowser();
   const st = M.rtlStats, inf = $('#wideInfo');
   const parts = [rtl ? 'RTL-SDR ' + (RTL.info().name || '') + ' · tuner ' + RTL.tunerName : 'Simulatie', fmtRate(SRC.rate) + (M.rateMeas ? ' (gemeten ' + fmtRate(M.rateMeas) + ')' : ''),
     'midden ' + (SRC.center / 1e6).toFixed(3).replace('.', ',') + ' MHz'];
@@ -926,6 +926,7 @@ function init() {
   const bc = $('#bandChips');
   BANDS.forEach((b, i) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'chip ' + b.t; el.textContent = b.n; el.dataset.i = i; el.title = fmtFreq(b.a) + ' – ' + fmtFreq(b.b) + ' MHz'; el.addEventListener('click', () => setBand(b)); bc.append(el); });
   initPresets();
+  initBrowser();
   if (typeof initMobile === 'function') initMobile();
   window.addEventListener('keydown', onKey);
   new ResizeObserver(() => fitRig()).observe($('#rigFit'));
