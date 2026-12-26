@@ -101,6 +101,9 @@ v3/
   js/presets.js               voorinstellingen: militair, vliegbases, babyfoons, vrije porto's
   js/stations.js              presetbrowser onderaan de pagina: zoeken, filteren, eigen lijst (ILGRadio) inlezen
   js/stations-worker.js       leest CSV, dBASE, Excel en zip, en doorzoekt de lijst los van het scherm
+  data/library.csv            zenderbibliotheek: omroep, scheepvaart, militair en luchtvaart (EiBi, OurAirports)
+  tools/build-library.py      maakt data/library.csv opnieuw uit de bronbestanden (nieuw EiBi-seizoen: eind maart en eind oktober)
+  tools/countries.json        landnamen voor build-library.py
   js/rig.js                   hotspots, draaiknoppen, LED's op de foto
   js/tft.js                   het TFT-scherm: meter, frequentie, scope, waterval, MENU, QUICK
   js/mobile.js                compacte weergave (< 900 px) en snelbalk

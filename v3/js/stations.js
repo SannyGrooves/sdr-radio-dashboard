@@ -1,5 +1,5 @@
-/* stations.js – the preset browser at the bottom of the page: the presets of presets.js plus a list that the user reads
- * in (the ILGRadio database: up to 90,000 lines). The data and the searching are in stations-worker.js; here only the
+/* stations.js – the preset browser at the bottom of the page: the presets of presets.js, the library in
+ * data/library.csv, plus a list that the user reads in (the ILGRadio database: up to 90,000 lines). The data and the searching are in stations-worker.js; here only the
  * rows that are in sight exist as elements, so the length of the list makes no difference. */
 'use strict';
 
@@ -36,8 +36,9 @@ function pbOptions(sel, first, list) {      // [value, text] pairs; keeps the ch
 function pbInfo(i) {
   PB.info = i; const l = i.list, has = v => v.map(([n, k]) => [n, n + ' (' + k + ')']);
   pbOptions($('#pbLang'), 'alle talen', has(i.lang)); pbOptions($('#pbCty'), 'alle landen', has(i.cty));
-  $('#pbSrc').hidden = $('#pbLang').hidden = $('#pbCty').hidden = $('#pbNowL').hidden = $('#pbDel').hidden = !l;
-  if (!l) { $('#pbSrc').value = ''; $('#pbNow').checked = false; }
+  $('#pbSrc').hidden = $('#pbLang').hidden = $('#pbCty').hidden = $('#pbNowL').hidden = !l && !i.lib; $('#pbDel').hidden = !l;
+  pbOptions($('#pbSrc'), 'alle presets', [['own', 'alleen voorinstellingen'], ...(i.lib ? [['lib', 'alleen bibliotheek']] : []), ...(l ? [['list', 'alleen ingelezen lijst']] : [])]);
+  if (!l && !i.lib) $('#pbNow').checked = false;
   $('#pbHelp').hidden = !!l; $('#pbDel').textContent = 'Lijst wissen'; $('#pbLoad').textContent = l ? 'Andere lijst inlezen' : 'ILGRadio-lijst inlezen';
   pbNote(l ? l.name + ' · ' + l.count.toLocaleString('nl') + ' zenders · ingelezen op ' + new Date(l.date).toLocaleDateString('nl') + (l.bad ? ' · ' + l.bad + ' regels zonder geldige frequentie overgeslagen' : '') : '');
 }
@@ -160,7 +161,7 @@ async function initBrowser() {
   window.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); card.classList.toggle('drop', card.contains(e.target)); } });
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) card.classList.remove('drop'); });
   window.addEventListener('drop', e => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); card.classList.remove('drop'); if (card.contains(e.target)) pbImport(e.dataTransfer.files[0]); });
-  setInterval(() => { if (PB.info && PB.info.list && !document.hidden && !PB.busy) pbSearch(true); }, 60000);      // what is on the air changes
+  setInterval(() => { if (PB.info && (PB.info.lib || PB.info.list) && !document.hidden && !PB.busy) pbSearch(true); }, 60000);      // what is on the air changes
   const own = PRESETS.flatMap(g => g.c.map(c => ({ f: c[1], n: (g.s ? g.s + ' ' : '') + c[0], m: c[2], mod: MODE_NAME[c[2]], t0: -1, t1: -1, d: 0, a: 0, b: 0, st: '', lang: '', tgt: '', loc: '', cty: '', adm: '', pw: 0, call: '', rem: c[3], g: g.n })));
   try { pbInfo(await PB.call('init', own)); await pbSearch(); } catch (e) { pbNote(e.message, true); }
 }

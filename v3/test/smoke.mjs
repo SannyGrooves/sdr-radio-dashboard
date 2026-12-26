@@ -319,6 +319,16 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   check('stations are stored by themselves and come back', got.item === 'SAVE LOCAL · 0' && got.reload === three && got.otherBrowser === three && got.file === three + ',145500', got);
   check('SAVE LOCAL off keeps what was stored, and is on again at the next start', got.off === '7100,' + three && got.afterOff === three && got.onAgain, got);
 }
+{ // the library that comes with the console
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), p = await ctx.newPage(), errs = [], got = {}; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(url); await p.click('#ccSim'); await p.waitForFunction(() => PB.count > 0, null, { timeout: 25000 });
+  got.lib = await p.evaluate(() => PB.info.lib); await p.selectOption('#pbSrc', 'lib'); await p.waitForTimeout(500); got.same = await p.evaluate(() => PB.count === PB.info.lib);
+  const find = async t => { await p.fill('#pbQ', t); await p.waitForTimeout(700); return p.evaluate(() => [PB.count, PB.rows.filter(r => r.r).map(r => r.r.n)[0]]); };
+  got.navy = await find('PFC navy'); await p.click('.pbrow:not([hidden])'); await p.waitForTimeout(300); got.tuned = await p.evaluate(() => [S.f, S.mode]);
+  got.air = await find('EHLW tower'); await p.click('.pbrow:not([hidden])'); await p.waitForTimeout(300); got.tower = await p.evaluate(() => [S.f, S.mode]);
+  got.mil = (await find('militair netherlands'))[0];
+  check('the built-in library can be searched and tuned', got.lib > 10000 && got.same && got.navy[1] === 'PFC Navy Den Helder' && String(got.tuned) === '2753,usb' && got.air[1] === 'Leeuwarden Tower' && String(got.tower) === '120700,am' && got.mil > 20 && !errs.length, { ...got, errs }); await ctx.close();
+}
 { // the preset browser: a list as large as the ILGRadio database (made-up stations), as CSV and as dBASE in a zip
   const cols = [['FREQ', 8], ['STATION', 30], ['UTC', 9], ['DAYS', 7], ['LANGUAGE', 20], ['LOCATION', 26], ['MOD', 3], ['COUNTRY', 18], ['STATUS', 1], ['G00', 2], ['G01', 2], ['G02', 2]], N = 87000;
   const rows = Array.from({ length: N }, (_, i) => [(300 + (i % 5900) * 5).toFixed(2), 'Test ' + i, '0000-2400', '1234567', i % 2 ? 'Dutch' : 'English', 'Plaats ' + i % 300, 'AM', 'Land ' + i % 190, 'C', '##', '##', '##']);
@@ -337,6 +347,7 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + name.length, 12); end.writeUInt32LE(30 + name.length + z.length, 16);
   const zip = Buffer.concat([loc, name, z, cen, name, end]);
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), p = await ctx.newPage(), errs = [], got = {}; p.on('pageerror', e => errs.push(e.message));
+  await ctx.route('**/data/library.csv', r => r.abort());      // counts below are without the library, and the browser must work without it
   const load = async (n, buffer) => { await p.setInputFiles('#pbFile', { name: n, mimeType: '', buffer }); await p.waitForFunction(() => !PB.busy, null, { timeout: 60000 }); return p.evaluate(() => [PB.info.list ? PB.info.list.count : 0, PB.count]); };
   const search = async t => { await p.fill('#pbQ', t); await p.waitForTimeout(700); return p.evaluate(() => [PB.count, PB.rows.filter(r => r.r).map(r => r.r.n)[0]]); };
   await p.goto(url); await p.click('#ccSim'); await p.waitForFunction(() => PB.count > 0, null, { timeout: 25000 }); const own = await p.evaluate(() => PB.count);
