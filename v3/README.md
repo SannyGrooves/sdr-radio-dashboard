@@ -99,6 +99,8 @@ v3/
   js/app.js                   status, afstemmen, geheugens, scan, bronwissel, verbindingskaart
   js/bandplan.js              banden en voorinstellingen in de waterval
   js/presets.js               voorinstellingen: militair, vliegbases, babyfoons, vrije porto's
+  js/stations.js              presetbrowser onderaan de pagina: zoeken, filteren, eigen lijst (ILGRadio) inlezen
+  js/stations-worker.js       leest CSV, dBASE, Excel en zip, en doorzoekt de lijst los van het scherm
   js/rig.js                   hotspots, draaiknoppen, LED's op de foto
   js/tft.js                   het TFT-scherm: meter, frequentie, scope, waterval, MENU, QUICK
   js/mobile.js                compacte weergave (< 900 px) en snelbalk
