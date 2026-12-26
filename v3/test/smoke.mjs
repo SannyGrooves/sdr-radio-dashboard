@@ -96,16 +96,22 @@ await run('rtl', async p => {
   const mode = () => p.evaluate(() => modeText()), all = ['USB', 'LSB', 'CW', 'CW-R', 'AM', 'FM', 'WFM', 'D-STAR', 'P25', 'NXDN', 'dPMR', 'DCR'], got = [];
   await p.evaluate(() => setMode('wfm')); for (let i = 0; i < all.length; i++) { await click('mode'); got.push(await mode()); }
   check('a normal click on the mode box selects every mode', all.every(m => got.includes(m)), got);
-  const tops = {};
+  const tops = {}, resize = async width => {      // wait for the layout itself, a busy test machine can take a while
+    await p.setViewportSize({ width, height: 800 });
+    await p.waitForFunction(w => {
+      const y = JSON.stringify(T.cv.getBoundingClientRect()), ok = innerWidth === w && document.body.classList.contains('compact') === (w < COMPACT_BELOW) && y === window.__y;
+      window.__y = y; window.__n = ok ? (window.__n || 0) + 1 : 0; return __n >= 5;
+    }, width, { polling: 100, timeout: 10000 });
+  };
   for (const width of [1000, 1200, 1400, 1512, 800]) {      // warnings come and go by themselves: the screen must stay where the mouse is
-    await p.setViewportSize({ width, height: 800 }); await p.waitForTimeout(300);
+    await resize(width);
     tops[width] = await p.evaluate(() => {
       const y = new Set(), top = () => y.add(Math.round(T.cv.getBoundingClientRect().top)), bars = [$('#sndBar'), $('#lostBar')], pill = $('#audioPill'), was = [bars.map(b => b.hidden), pill.textContent];
       for (const h of [true, false]) for (const t of ['geluid aan', 'verkeerde modus', 'verwerking staat stil']) { bars.forEach(b => { b.hidden = h; }); pill.textContent = t; top(); }
       bars.forEach((b, i) => { b.hidden = was[0][i]; }); pill.textContent = was[1]; return [...y];
     });
   }
-  await p.setViewportSize({ width: 1200, height: 800 }); await p.waitForTimeout(300);
+  await resize(1200);
   check('a warning does not move the screen', Object.values(tops).every(y => y.length === 1), tops);
   await p.evaluate(() => { setMode('usb'); T.cv.addEventListener('pointerdown', () => { document.querySelector('header').style.marginBottom = '43px'; }, { once: true }); });
   await click('mode'); const moved = await mode(); await p.evaluate(() => { document.querySelector('header').style.marginBottom = ''; });
