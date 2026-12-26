@@ -279,6 +279,33 @@ await run('rtl', async p => {      // SCAN picks the modulation that is usual on
   const m = await p.evaluate(() => [77.5, 198, 1008, 3550, 3573, 3700, 7020, 7135, 8992, 10120, 14020, 14200, 27185, 28500, 29600, 60000, 100000, 125000, 141925, 144050, 144300, 145500, 156800, 243000, 371525, 432200, 446006.25].map(autoMode));
   check('the usual modulation per frequency', m.join() === 'cw,am,am,cw,usb,lsb,cw,lsb,usb,cw,cw,usb,fm,usb,fm,fm,wfm,am,am,cw,usb,fm,fm,am,am,usb,fm', m);
 });
+await run('rtl', async p => {      // autoscan: finds, stores and goes on by itself
+  await p.waitForTimeout(1500); const got = {}, mems = () => p.evaluate(() => S.mems.map(m => m.f + ' ' + m.mode).sort().join());
+  const part = (f, lo, hi) => p.evaluate(([f, lo, hi]) => { setFreq(f, { force: true, scan: true }); SCN.lo = lo; SCN.hi = hi; }, [f, lo, hi]);      // a small piece of the band, to save time
+  const until = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 40000 });
+  await p.evaluate(() => { setMode('wfm'); setFreq(99500, { force: true }); }); await p.waitForTimeout(500);
+  await p.click('#autoBtn'); await part(99500, 99500, 100800); await until(() => AS.n === 2);
+  await p.evaluate(() => { window.__r = 0; const f = setFreq; window.setFreq = (x, o) => { if (x === SCN.lo) __r++; return f(x, o); }; }); await until(() => __r >= 2); got.twice = await mems();
+  await p.evaluate(() => RTL.lost('fail')); await until(() => /wacht op de RTL-SDR/.test(document.querySelector('#autoMsg').textContent)); await until(() => SRC === RTL && !AS.wait); got.lost = await mems();      // the simulation is on for a moment
+  await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); await part(124970, 124950, 125050); await until(() => AS.n === 3); got.hidden = await mems();      // page hidden: no frames
+  await p.click('#autoStop'); await p.waitForTimeout(500); got.end = await p.evaluate(() => [AS.on, S.scan, document.querySelector('#autoMsg').textContent.replace(/na \d+ min/, 'na x')]);
+  got.file = JSON.parse(readFileSync(memFile, 'utf8')).map(m => m.f + ' ' + m.mode).sort().join();
+  // in the waterfall: green for found stations, also after a reload; white for presets and stations stored by hand
+  await p.reload(); await p.waitForTimeout(1500); got.green = await p.evaluate(() => { S.mems.push(Object.assign(snapshot(), { f: 100500 })); return markPoints(99000, 101000).filter(m => m.auto).map(m => m.t).join(' '); });
+  got.preset = await p.evaluate(() => { const c = presetPoints().find(x => x.f > 118000); S.mems.push(Object.assign(snapshot(), { f: c.f, mode: 'am', auto: 1 })); const l = markPoints(c.f - 1, c.f + 1); l.find(m => m.auto).go(); return [l.filter(m => m.f === c.f).length, l[0].auto, l[0].t === c.t, S.f === c.f, S.memMode]; });
+  await p.evaluate(() => { S.mems = []; localStorage.clear(); S.memSave = false; }); rmSync(memFile, { force: true });
+  const two = '100000 wfm,100300 wfm', all = two + ',125000 am', want = { twice: two, lost: two, hidden: all, end: [false, 0, 'Autoscan gestopt na x: 3 nieuwe zenders bewaard (geheugen 01-01 t/m 01-03)'], file: all, green: '100 100,3', preset: [1, true, true, true, true] };
+  check('autoscan stores every station once, also without the page in sight, and never those of the simulation', Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])), got);
+});
+await run('rtl', async p => {      // autoscan over all bands, and the ways to stop it
+  await p.waitForTimeout(1500); const got = {};
+  await p.evaluate(() => { S.autoAll = true; setMode('wfm'); setFreq(107900, { force: true }); }); await p.waitForTimeout(500); await p.keyboard.press('A');
+  await p.waitForFunction(() => S.f >= 118000 && S.f < 119000, null, { timeout: 15000 }); got.next = await p.evaluate(() => [S.mode, SCN.lo, SCN.hi]);
+  await p.click('#k_exit'); await p.waitForTimeout(300); got.exit = await p.evaluate(() => [AS.on, S.scan, S.mems.length]);
+  got.bands = await p.evaluate(() => { const l = autoBands().map(b => b.n); return [l[0], l.at(-1), l.includes('DAB')]; });
+  await p.evaluate(() => useSim(true)); await p.click('#autoBtn'); got.sim = await p.evaluate(() => [AS.on, document.querySelector('#srcDlg').open]);
+  check('autoscan goes through all bands, stops with EXIT and needs the dongle', JSON.stringify(got) === '{"next":["am",118000,137000],"exit":[false,0,0],"bands":["12m","23cm",false],"sim":[false,true]}', got);
+});
 await run('rtl', async p => {      // connected while the frequency was outside the tuner range
   await p.evaluate(() => { useSim(); setFreq(7100, { force: true }); }); await p.waitForTimeout(600);
   await p.evaluate(() => cardOpen()); await p.click('#ccRtl'); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await p.waitForTimeout(500);

@@ -68,7 +68,7 @@ const DEF = {
   agc: 'M', deemph: 50, stereo: 'B', dialB: 'sql', dialC: 0,
   sc: { span: 200, center: true, start: 99900 }, scView: 'both', expand: false, page: 0, ref: -20, refAuto: true, range: 70, avg: 2,
   wfSpeed: 'med', palette: 'icom', labels: true, marks: true, keys: true, utc: false, beep: false,
-  scanMode: true, mems: [], srcPref: 'sim', simRate: 1024000,
+  scanMode: true, autoAll: false, mems: [], srcPref: 'sim', simRate: 1024000,
   preatt: 0, rtlRate: 2048000, rtlGain: null, rtlPpm: 0, rtlDirect: false, rtlOffset: true, rtlInflight: 8,
   ui: 'auto', region: 'scherm', wide: true
 };
@@ -174,7 +174,7 @@ function onFit(m) {
     default: S.hi = S.lo + fit((S.mode === 'usb' ? m.hi : m.lo) - S.lo, 50, 1500, 3400);
   }
   AF.set = { old, now: passband(), mode: S.mode };
-  if (r.scan) SCN.fitted = true;
+  if (r.scan) { SCN.fitted = true; if (AS.on && S.scan === 1) autoFound(m); }
   pushParams(); tftPop('AUTO FILTER', fmtBw(bwHz()));
   LOG.add('filter', 'auto ' + fmtFreq(S.f) + ' ' + S.mode + ': ' + Math.round(bwHz()) + ' Hz (rand -' + Math.round(m.lo) + ' / +' + Math.round(m.hi) + ' Hz, ' + Math.round(m.snr) + ' dB)');
 }
@@ -280,6 +280,8 @@ function onDsp(e) {
     case 'fit': onFit(m); break;
     case 'meter':
       M.raw = m.dbm; M.snr = m.snr; M.noise = m.noise; M.sqlOpen = m.sql; M.ovf = m.ovf; M.dvLock = m.dvLock; M.at = performance.now(); M.rateMeas = m.rateMeas; M.fill = m.fill;
+      // no pictures while the page is hidden or the screen is locked: these messages keep the autoscan going
+      if (AS.on && performance.now() - lastFrame > 500) { if (S.dirtyPar) flushParams(); tickScan(performance.now()); }
       if (m.under > M.under) { M.under = m.under; if (S.power) { M.buf = true; M.bufT = performance.now(); } }
       break;
     case 'spec':
@@ -471,6 +473,7 @@ function useSim(user) {
 }
 RTL.on('lost', reason => {
   if (SRC !== RTL) return;
+  if (reason === 'taken') autoStop();      // do not take it back from the other tab
   switchSource(SIM);
   const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven', taken: 'wordt nu in een ander tabblad gebruikt' }[reason] || 'losgekoppeld';
   $('#lostMsg').textContent = 'RTL-SDR ' + why + ' — simulatie actief';
@@ -677,9 +680,10 @@ function memSync() {      // one at a time; a station stored meanwhile goes in t
   return memSyncing;
 }
 /* store at once, not after the usual delay; says so when neither place works */
-async function memSaveAll() {
+async function memSaveAll(quiet) {
   const kept = saveNow(), file = await memSync();
-  if (S.memSave && !kept && !file) toast('Let op: zenders kunnen hier niet worden bewaard; na sluiten zijn ze weg', 5000);
+  if (!quiet && S.memSave && !kept && !file) toast('Let op: zenders kunnen hier niet worden bewaard; na sluiten zijn ze weg', 5000);
+  return kept || file;
 }
 function memSetSave(on) {
   S.memSave = on; if (on) memSaveAll();
@@ -726,7 +730,8 @@ function scanSetMode(f) {
 function scanStop() { S.scan = 0; toast('Scan gestopt'); }
 /* the SCAN key: start, or leave the signal the scan is on and go to the next one; while it is searching: stop */
 function scanKey() {
-  if (!S.scan) scanToggle();
+  if (AS.on) autoStop();
+  else if (!S.scan) scanToggle();
   else if (performance.now() < SCN.hold) { if (S.scan === 1) SCN.from = S.f; SCN.go = true; toast('Zoeken naar het volgende signaal …'); }
   else scanStop();
 }
@@ -770,6 +775,7 @@ function scanJudge(m) {
 }
 function tickScan(ts) {
   const busy = busyNow();
+  if (AS.on && !autoTick(ts, busy)) return;
   if (S.prioOn && S.prio) {
     if (SCN.prioPhase === 0 && ts > SCN.prioNext && !(S.scan && busy) && Math.abs(S.f - S.prio.f) > 0.01) {
       SCN.ret = snapshot(); recall(S.prio); SCN.prioPhase = 1; SCN.prioUntil = ts + 450; SCN.step = performance.now(); pushParams();
@@ -794,7 +800,7 @@ function tickScan(ts) {
   // search on with the width from before this signal, unless the user has changed it here
   if (SCN.fitted) { SCN.fitted = false; Object.assign(S, manualPassband()); }
   if (S.scan === 1) {
-    let st = scanStep(), f = S.f + st; if (f > SCN.hi) f = SCN.lo;
+    let st = scanStep(), f = S.f + st; if (f > SCN.hi) { if (AS.on) autoNext(); f = SCN.lo; }
     scanSetMode(f); st = scanStep();
     setFreq(Math.round(f / st) * st, { scan: true, force: true });
   } else { SCN.idx = (SCN.idx + 1) % S.mems.length; memRecall(SCN.idx); S.scan = 2; }
@@ -863,7 +869,7 @@ function frame(ts) {
   }
   drawTft(T.spec);
   tickSleep(); tickScan(ts);
-  if (ts - tSlow > 200) { tSlow = ts; tickRig(); syncChrome(); if (typeof tickMobile === 'function') tickMobile(); }
+  if (ts - tSlow > 200) { tSlow = ts; tickRig(); syncChrome(); autoBar(); if (typeof tickMobile === 'function') tickMobile(); }
 }
 
 /* ===========================================================================
@@ -901,6 +907,7 @@ function onKey(e) {
     case 'o': S.notch = !S.notch; pushParams(); tftPop('NOTCH', S.notch ? S.notchHz + ' Hz' : 'UIT'); break;
     case 'e': pressKey('speech'); break;
     case 'L': pressKey('lockled'); break;
+    case 'A': autoToggle(); break;
     case 'W': pressKey('mw'); break; case 'R': pressKey('vm'); break;
     default: used = false;
   }
@@ -927,6 +934,7 @@ function init() {
   BANDS.forEach((b, i) => { const el = document.createElement('button'); el.type = 'button'; el.className = 'chip ' + b.t; el.textContent = b.n; el.dataset.i = i; el.title = fmtFreq(b.a) + ' – ' + fmtFreq(b.b) + ' MHz'; el.addEventListener('click', () => setBand(b)); bc.append(el); });
   initPresets();
   initBrowser();
+  initAuto();
   if (typeof initMobile === 'function') initMobile();
   window.addEventListener('keydown', onKey);
   new ResizeObserver(() => fitRig()).observe($('#rigFit'));

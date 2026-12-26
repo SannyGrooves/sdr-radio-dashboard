@@ -257,6 +257,10 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
    MENU › ONTVANGER › *Scan: auto modulatie*); press it again for the next one. **EXIT** stops, holding SCAN scans the memories.
 4. **MW** stores the current station. MENU › GEHEUGEN › *Zenders bewaren* is on **SAVE LOCAL** at every start: stored
    stations are kept automatically and are still there after the server stops. **V/M** recalls them.
+   **Autoscan** (button at the top, or `A`) keeps scanning for hours and stores every station it finds, each one once,
+   until you press **Stoppen**. *Alle banden* in the bar at the bottom takes all bands the tuner receives instead of
+   only the current one. It needs the dongle; stations of the simulation are never stored by it.
+   Stations it found are green in the waterfall, presets are white.
 5. Range with the dongle: about **24 – 1766 MHz** (R820T/R820T2); HF 0.5 – 28.8 MHz with
    *Direct sampling* in MENU (RTL-SDR Blog V3) or directly on a Blog V4. Outside the range the screen
    shows *BUITEN BEREIK*.

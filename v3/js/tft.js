@@ -77,7 +77,7 @@ function dbu(dbm) { return dbm + 107; }
 function modeText() { return S.mode === 'dv' ? DV_NAME[S.dv] : MODE_NAME[S.mode]; }
 function tsText(ts) { return ts < 1 ? Math.round(ts * 1000) + ' Hz' : ts + ' kHz'; }
 function clockText() { const d = new Date(), p = n => String(n).padStart(2, '0'); return S.utc ? p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) : d.getHours() + ':' + p(d.getMinutes()); }
-function memLabel() { if (S.memIdx < 0) return ['--', '--']; return [String(Math.floor(S.memIdx / 20) + 1).padStart(2, '0'), String(S.memIdx % 20 + 1).padStart(2, '0')]; }
+function memLabel(i = S.memIdx) { if (i < 0) return ['--', '--']; return [String(Math.floor(i / 20) + 1).padStart(2, '0'), String(i % 20 + 1).padStart(2, '0')]; }
 function tftPop(label, text, v) { T.pop = { label, text, v: v == null ? null : v, t: performance.now() }; }
 
 /* simulated DV header (SIM only) */
@@ -159,6 +159,8 @@ function menuItems(kind) {
   const rateTxt = r => r >= 1e6 ? (r / 1e6).toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',') + ' MS/s' + (r > RTL_RATE_WARN ? ' !' : '') : (r / 1000) + ' kS/s';
   const I = {
     msave: { ...opt('Zenders bewaren', ['UIT', 'SAVE LOCAL · ' + S.mems.length], () => S.memSave ? 1 : 0, i => memSetSave(!!i)), noDial: true },
+    auto: { n: 'Autoscan naar geheugen', noDial: true, act: true, get: () => AS.on ? 'AAN · ' + AS.n + ' nieuw' : 'tik om te starten', step: () => autoToggle() },
+    autoa: opt('Autoscan: bereik', ['HUIDIGE BAND', 'ALLE BANDEN'], () => S.autoAll ? 1 : 0, i => autoSetAll(!!i)),
     src: { n: 'Signaalbron', noDial: true, get: () => rtl ? 'RTL-SDR' : 'SIMULATIE', step: () => { menuClose(); if (rtl) useSim(true); else connectRtl(); } },
     dev: info('RTL-apparaat', () => ri.name || (rtl ? '?' : 'niet verbonden')),
     tuner: info('Tuner (gedetecteerd)', () => ri.tuner || '—'),
@@ -200,7 +202,7 @@ function menuItems(kind) {
     rst: { n: 'Standaardwaarden herstellen', get: () => 'tik ▶', step: () => { resetSettings(); } }
   };
   if (kind === 'quick') return [I.src, I.afil, I.ts, I.agc, I.nb, I.nr, I.notch, I.sql, rtl ? I.rgain : I.srate, I.de];
-  return [head('GEHEUGEN'), I.msave, head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
+  return [head('GEHEUGEN'), I.msave, I.auto, I.autoa, head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
     head('ONTVANGER'), I.afil, I.smode, I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
     head('SCOPE'), I.pal, I.spd, I.ref, I.rng, I.avg, I.lab, I.marks,
     head('OVERIG'), I.clk, I.keys, I.beep, I.cal, I.rst];
@@ -243,7 +245,7 @@ function drawTopBar(g) {
   // status tags
   const tags = [];
   if (S.fine) tags.push(['FIJN', 1]);
-  if (S.scan) tags.push(['SCAN', 1]); if (S.prioOn) tags.push(['PRIO', 1]);
+  if (S.scan) tags.push([AS.on ? 'AUTOSCAN' : 'SCAN', 1]); if (S.prioOn) tags.push(['PRIO', 1]);
   tags.push(['AGC-' + (S.agc === 'OFF' ? 'OFF' : S.agc), 0]);
   if (S.preatt > 0 && PREATT[S.preatt]) tags.push([PREATT[S.preatt].tag, S.preatt === 1 ? 1 : 0]);
   if (S.nb) tags.push(['NB' + S.nb, 1]); if (S.nr) tags.push(['NR', 1]); if (S.notch) tags.push(['NOTCH', 1]); if (S.bc) tags.push(['ANF', 1]);
