@@ -10,7 +10,7 @@ $StateFile = Join-Path $Run 'server.json'
 $ServerLog = Join-Path $Run 'server.log'
 $EventLog = Join-Path $Run 'console.log'
 $LogFlag = Join-Path $Run 'log-on'
-$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'      # the same item as autostart-windows.bat
+$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $RunName = 'SDR console server'
 $Repo = if ($env:SDR_REPO) { $env:SDR_REPO } else { 'https://github.com/SannyGrooves/sdr-radio-dashboard' }
 $Branch = if ($env:SDR_BRANCH) { $env:SDR_BRANCH } else { 'main' }
@@ -196,7 +196,7 @@ function Get-Report {   # lines of text; Bad = something to repair
   }
   if (-not $found) { Line '  Warning: no Chrome, Edge or Brave: only the simulation works.' $true }
   Line "== Files in $App"
-  foreach ($f in 'index.html', 'js\log.js', 'js\app.js', 'js\source-rtl.js', 'js\usb-worker.js', 'js\vendor\webrtlsdr.js', 'tools\sdr-server.py', 'sdr-console.bat', 'autostart-windows.bat') {
+  foreach ($f in 'index.html', 'js\log.js', 'js\app.js', 'js\source-rtl.js', 'js\usb-worker.js', 'js\vendor\webrtlsdr.js', 'tools\sdr-server.py', 'sdr-console.bat') {
     if (-not (Test-Path -LiteralPath (Join-Path $App $f))) { Line "  Warning: missing: $f  (repair: sdr-console update)" $true }
   }
   if (@(Get-Blocked).Count) { Line '  Warning: Windows marks these files as downloaded and may block them  (repair: sdr-console fix)' $true }
@@ -232,8 +232,22 @@ function Get-Blocked {   # files that carry the "downloaded from the internet" m
 function Get-Autostart { return [bool](Get-ItemProperty $RunKey -Name $RunName -ErrorAction SilentlyContinue) }
 function Set-Autostart($mode) {
   if (-not $mode) { Say "Start at login: $(if (Get-Autostart) { 'on' } else { 'off' })"; return }
-  & (Join-Path $App 'autostart-windows.bat') $mode
-  if ($LASTEXITCODE) { $script:Failed = 1 }
+  if ($mode -eq 'off') {
+    Remove-ItemProperty $RunKey -Name $RunName -ErrorAction SilentlyContinue
+    if (Get-Autostart) { throw 'could not remove the SDR server from the startup apps.' }
+    Say 'The SDR server no longer starts with Windows. A server that runs now keeps running until you stop it.'
+    return
+  }
+  # the version of the same Python without a window: pyw.exe or pythonw.exe
+  $py = Get-Python
+  $exe = (Get-Command $py[0] -CommandType Application | Select-Object -First 1).Source
+  $quiet = Join-Path (Split-Path -Parent $exe) $(if ($py[0] -eq 'py') { 'pyw.exe' } else { 'pythonw.exe' })
+  if (Test-Path -LiteralPath $quiet) { $exe = $quiet }
+  $line = (@("`"$exe`"") + @($py | Select-Object -Skip 1) + @("`"$(Join-Path $PSScriptRoot 'sdr-server.py')`"", '--quiet')) -join ' '
+  if (-not (Test-Path $RunKey)) { New-Item $RunKey -Force | Out-Null }
+  Set-ItemProperty $RunKey -Name $RunName -Value $line
+  Say 'The SDR server now starts when you log in. It has no window and does not open a browser.'
+  Say 'Open the console with: sdr-console open. You can also switch it off in Task Manager, Startup apps.'
 }
 
 function Test-OurLink { return $Link -and (Test-Path -LiteralPath $Link) -and ((Get-Content -Raw -LiteralPath $Link) -match [regex]::Escape($LinkMark)) }

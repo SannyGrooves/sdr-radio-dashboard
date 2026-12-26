@@ -29,14 +29,14 @@ case "$(uname -s)" in
       $ErrorActionPreference = "Stop"; $k = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"; $n = "SDR console server"
       & $env:BAT on; if ($LASTEXITCODE) { exit 1 }
       $c = (Get-ItemProperty $k).$n; "Run: $c"
-      if ($c -notmatch "pythonw\.exe") { "no pythonw"; exit 1 }
+      if ($c -notmatch "(pyw|pythonw)\.exe") { "no pyw"; exit 1 }
       (New-Object -ComObject WScript.Shell).Run($c, 1, $false) | Out-Null' || fail "autostart on"
     wait_up || fail "the startup command did not start the server"
     curl -s -o /dev/null http://127.0.0.1:8765/none; up || fail "the server stopped after an error page"
     powershell -NoProfile -Command '
       & $env:BAT off; if ($LASTEXITCODE) { exit 1 }
       if ((Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run")."SDR console server") { exit 1 }
-      Get-Process pythonw | Stop-Process' || fail "autostart off" ;;
+      & (Join-Path (Split-Path $env:BAT) sdr-console.bat) stop; if ($LASTEXITCODE) { exit 1 }' || fail "autostart off" ;;
   *) fail "only Linux and Windows" ;;
 esac
 echo "ok: the server starts at login"

@@ -312,7 +312,7 @@ The server then runs in the background after every login, without opening a brow
 | Linux | `sh v3/start-linux.sh autostart` | `sh v3/start-linux.sh noautostart` | Startup Applications / Autostart of your desktop |
 
 Without a menu: `sdr-console autostart on` or `off` (Mac and Windows). On Windows and Linux, switch it on
-again after you move the `v3` folder; on Windows also after you install another Python version. On Linux it needs a desktop
+again after you move the `v3` folder. On Linux it needs a desktop
 that starts `~/.config/autostart` programs (GNOME, KDE, Xfce, Cinnamon, MATE, …).
 
 ---
