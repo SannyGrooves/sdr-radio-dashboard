@@ -202,7 +202,7 @@ sdr-console start | stop | status | open | log | doctor | fix | autostart | upda
 | `sdr-console update` | get the latest version (a git clone uses `git pull`); your stored stations are kept |
 | `sdr-console uninstall` | stop the server and remove the startup item and the command; you delete the `v3` folder yourself |
 
-The command is a small file, `sdr-console.cmd`, in `%LOCALAPPDATA%\Microsoft\WindowsApps`. Moved the `v3` folder? Start
+The command is two small files, `sdr-console.cmd` and `sdr-console-run.ps1`, in `%LOCALAPPDATA%\Microsoft\WindowsApps`. Moved the `v3` folder? Start
 `start-windows.bat` there once, or `sdr-console.bat fix`.
 
 By hand: `python v3\tools\sdr-server.py --open`. Do not use `python -m http.server`: on some Windows PCs it sends

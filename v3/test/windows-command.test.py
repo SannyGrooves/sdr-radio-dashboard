@@ -79,7 +79,7 @@ class Window:
 if up() or os.path.exists(LINK):
     fail('a console is already installed or running here; not touching it')
 base = tempfile.mkdtemp()
-app = os.path.join(base, 'a b (x) & é', 'v3')      # a folder name that needs quoting
+app = os.path.join(base, 'a b (x) & é ł \'q\'', 'v3')      # a folder name that needs quoting
 shutil.copytree(V3, app, ignore=shutil.ignore_patterns('.run'))
 bat = os.path.join(app, 'sdr-console.bat')
 os.environ['PATH'] += ';' + os.path.dirname(LINK)
@@ -169,6 +169,6 @@ print('== uninstall')
 sdr('autostart on')
 sdr('uninstall', 'Nothing removed')
 sdr('uninstall --yes', 'Server stopped', 'no longer starts', 'Command sdr-console removed')
-(up() or os.path.exists(LINK)) and fail('uninstall left something')
+(up() or os.path.exists(LINK) or os.path.exists(LINK.replace('.cmd', '-run.ps1'))) and fail('uninstall left something')
 os.path.exists(stations) or fail('uninstall removed the stations')
 print('ok: all done')

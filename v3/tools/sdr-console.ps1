@@ -18,6 +18,8 @@ $Commands = 'start | stop | status | open | log | doctor | fix | autostart | upd
 # this folder is on the PATH of every Windows 10 / 11 user, so the command works in each new window
 $LinkDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps' } else { '' }
 $Link = if ($LinkDir) { Join-Path $LinkDir 'sdr-console.cmd' } else { '' }
+# a batch file cannot hold every folder name (accents), so it runs this small script, which can
+$LinkRun = if ($LinkDir) { Join-Path $LinkDir 'sdr-console-run.ps1' } else { '' }
 $LinkMark = 'rem sdr-console command, written by sdr-console.ps1'
 $script:Failed = 0
 $script:Opt = $null
@@ -240,14 +242,22 @@ function Install-Link {   # makes 'sdr-console' work in every new Command Prompt
   $dirs = $env:Path -split ';' | ForEach-Object { $_.Trim().TrimEnd('\') }
   if ($dirs -notcontains $LinkDir) { return }
   if ((Test-Path -LiteralPath $Link) -and -not (Test-OurLink)) { Warn "$Link is not ours; left alone."; return }
-  $bat = (Join-Path $App 'sdr-console.bat') -replace '%', '%%'
-  $text = "@echo off`r`n$LinkMark`r`n`"$bat`" %*`r`n"
+  $script1 = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($PSCommandPath)
+  $files = [ordered]@{
+    $LinkRun = "# $LinkMark`r`n& '$script1' @args`r`nexit `$LASTEXITCODE`r`n"
+    $Link = "@echo off`r`n$LinkMark`r`nsetlocal`r`nset `"PSModulePath=`"`r`n" +
+      "powershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0sdr-console-run.ps1`" %* & " +
+      "if errorlevel 3 (exit /b 3) else if errorlevel 1 (exit /b 1) else exit /b 0`r`n"
+  }
   try {
-    $new = "$Link.tmp"
     [IO.Directory]::CreateDirectory($LinkDir) | Out-Null
-    Set-Content -LiteralPath $new $text -Encoding Oem -NoNewline      # cmd.exe reads batch files in this encoding
-    if ((Test-Path -LiteralPath $Link) -and (Get-Content -Raw -LiteralPath $Link) -eq (Get-Content -Raw -LiteralPath $new)) { Remove-Item -LiteralPath $new; return }
-    Move-Item -LiteralPath $new $Link -Force
+    $new = $false
+    foreach ($f in $files.Keys) {
+      if ((Test-Path -LiteralPath $f) -and [IO.File]::ReadAllText($f) -ceq $files[$f]) { continue }
+      [IO.File]::WriteAllText($f, $files[$f], (New-Object Text.UTF8Encoding ($f -eq $LinkRun)))      # PowerShell 5 needs the byte order mark
+      $new = $true
+    }
+    if (-not $new) { return }
     Say "The command sdr-console now works in every new Command Prompt or PowerShell window."
   } catch { Warn "could not write $Link. The commands do work in this window." }
 }
@@ -304,7 +314,7 @@ function Uninstall-App {   # -> $script:Removed; the folder itself is the user's
   if (-not (Confirm-Yes 'Stop the server and remove the startup item and the command sdr-console?')) { Say 'Nothing removed.'; return }
   Stop-Server
   if (Get-Autostart) { Set-Autostart 'off' }
-  if (Test-OurLink) { Remove-Item -LiteralPath $Link -Force; Say 'Command sdr-console removed.' }
+  if (Test-OurLink) { Remove-Item -LiteralPath $Link, $LinkRun -Force -ErrorAction SilentlyContinue; Say 'Command sdr-console removed.' }
   Say "Uninstalled. Your stored stations and logs are still in $Run."
   Say "To remove everything, delete this folder: $App"
   $script:Removed = $true
