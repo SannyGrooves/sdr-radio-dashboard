@@ -65,12 +65,14 @@ Chrome or Edge, and then **stays open with a menu**:
   7) Show the log
   8) Event log on/off (now off)
   9) Update to the latest version
+  s) Start the SDR server when you log in: on/off (now off)
   u) Uninstall
   q) Quit this menu (a running console keeps running)
 ```
 
 - **Menu again later:** type `sdr-console` in any Terminal window. All commands are listed under Option B.
 - **Update:** choose `9`, or run `sdr-console update`. The installed copy does not update by itself.
+- **Start with your Mac:** choose `s`, see [Start the server when you log in](#start-the-server-when-you-log-in).
 - **What runs as administrator:** only putting the command in `/usr/local/bin` and repairing files left by an earlier
   `sudo` install. The console and the browser run as your normal user; as administrator, Chrome would not use your own
   profile and you could not update the files later.
@@ -119,6 +121,7 @@ Afterwards, in a new Terminal window:
 | `sdr-console start log` | start with the **event log** on (see [Event log](#event-log)); also works while the console is running |
 | `sdr-console log` | show the end of the event log and the server log |
 | `sdr-console log stop` / `log clear` | switch the event log off / empty it |
+| `sdr-console autostart on` / `off` | start the server when you log in to the Mac, or stop doing that |
 | `sdr-console update` | download and install the latest version |
 | `sdr-console uninstall` | remove the install folder, the command and the PATH lines |
 
@@ -257,6 +260,23 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 **Try it without hardware:** open `http://localhost:8765/v3/index.html?mock=rtl`. This loads a fake
 RTL-SDR (`v3/test/mock-usb.js`) with test stations on 100.0, 100.3, 125.0, 145.5 and 433.92 MHz, so you
 can see the whole RTL path, menus and error messages. See §12 of the manual for the error simulations.
+
+---
+
+## Start the server when you log in
+
+The server then runs in the background after every login, without opening a browser. Open the console at
+`http://localhost:8765/index.html` (make a bookmark), or start it the usual way: that opens the console on the running server.
+
+| System | Switch on | Switch off | Where your system lists it |
+|---|---|---|---|
+| macOS (installed with Option A or B) | `sdr-console`, then `s` | `s` again | System Settings › General › Login Items, as *bash* |
+| Windows | double-click `v3\autostart-windows.bat`, then `Y` | the same, then `N` | Task Manager › Startup apps |
+| Linux | `sh v3/start-linux.sh autostart` | `sh v3/start-linux.sh noautostart` | Startup Applications / Autostart of your desktop |
+
+Without a menu: `sdr-console autostart on` or `off`, and `autostart-windows.bat on` or `off`. On Windows and Linux, switch it on
+again after you move the `v3` folder; on Windows also after you install another Python version. On Linux it needs a desktop
+that starts `~/.config/autostart` programs (GNOME, KDE, Xfce, Cinnamon, MATE, …).
 
 ---
 

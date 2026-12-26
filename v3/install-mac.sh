@@ -130,6 +130,8 @@ if [ "$UNINSTALL" = 1 ]; then
   step "Uninstalling from $DEST"
   if [ -d "$DEST" ]; then
     [ -f "$DEST/$MARKER" ] || die "$DEST does not look like an SDR console install (no $MARKER); not removing it."
+    # the start-at-login item; older versions do not have this command
+    grep -q do_autostart "$DEST/tools/sdr-console.sh" 2>/dev/null && /bin/bash "$DEST/tools/sdr-console.sh" autostart off --quiet
     [ -f "$DEST/tools/sdr-console.sh" ] && /bin/bash "$DEST/tools/sdr-console.sh" stop --quiet --no-sudo
     if confirm "Remove the folder $DEST ?"; then
       rm -rf "$DEST" 2>/dev/null || { warn "some files could not be removed; try: sudo rm -rf \"$DEST\""; }
@@ -258,7 +260,8 @@ fi
 step "Done"
 say "Installed in:   $DEST"
 say "Menu:           $CMD_NAME"
-say "Command:        $CMD_NAME start | stop | status | open | log | doctor | fix | update | uninstall"
+say "At login:       $CMD_NAME autostart on   starts the server when you log in (also in the menu)"
+say "Command:        $CMD_NAME start | stop | status | open | log | doctor | fix | autostart | update | uninstall"
 say "Problems?       $CMD_NAME start log   writes a log file for finding the cause"
 if [ "$ON_PATH" = 0 ]; then
   say "                (open a new Terminal window first, or use the full path: $BIN_DIR/$CMD_NAME)"

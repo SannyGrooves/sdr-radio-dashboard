@@ -34,6 +34,9 @@ bestand erin slepen + Enter). Zie handleiding.html, hoofdstuk 1.
 
 **Windows:** dubbelklik `start-windows.bat` in de map `v3` (Python 3.7+ nodig).
 **Linux:** `sh start-linux.sh` in de map `v3`.
+
+**Server starten bij het inloggen** (zonder browser): Mac: `sdr-console`, dan `s`. Windows: dubbelklik
+`autostart-windows.bat`. Linux: `sh start-linux.sh autostart` (uit: `noautostart`).
 **Met de hand, elk systeem:** `python3 tools/sdr-server.py --open` in de map `v3`, of open daarna zelf
 **http://localhost:8765/index.html** in Chrome of Edge.
 
@@ -82,8 +85,9 @@ v3/
   start-mac.command           macOS-starter (dubbelklik): rechten herstellen, lokale server, Chrome/Edge openen
   get-mac.sh                  macOS: online installer met één opdracht (kloont, start install-mac.sh, opent het menu)
   install-mac.sh              macOS-installer (bash install-mac.sh): kopie, rechten, commando sdr-console, PATH
-  tools/sdr-console.sh        het commando sdr-console: menu, start, stop, status, open, log, doctor, fix, update, uninstall
+  tools/sdr-console.sh        het commando sdr-console: menu, start, stop, status, open, log, doctor, fix, autostart, update, uninstall
   start-windows.bat           Windows-starter (dubbelklik)
+  autostart-windows.bat       Windows: server starten bij het inloggen, aan of uit (dubbelklik)
   start-linux.sh              Linux-starter; meldt ook TV-driver en USB-rechten
   tools/sdr-server.py         mini-webserver voor Windows en Linux (juiste bestandstypen, geen oude cache)
   tools/sdr-server.pl         mini-webserver (alleen 127.0.0.1) in Perl, zit standaard in macOS
@@ -152,6 +156,9 @@ Privacy & Security → **Open Anyway** (or in Terminal: type `bash `, drag the f
 
 **Windows:** double-click `start-windows.bat` in the `v3` folder (needs Python 3.7+).
 **Linux:** `sh start-linux.sh` in the `v3` folder.
+
+**Start the server at login** (without a browser): Mac: `sdr-console`, then `s`. Windows: double-click
+`autostart-windows.bat`. Linux: `sh start-linux.sh autostart` (off: `noautostart`).
 **By hand, any system:** `python3 tools/sdr-server.py --open` in the `v3` folder, or open
 **http://localhost:8765/index.html** in Chrome or Edge yourself.
 
