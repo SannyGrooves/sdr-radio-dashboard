@@ -70,10 +70,20 @@ await run('rtl', async p => {
   await p.reload(); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 });
   check('reconnects after a page reload', true, '');
   const q = await p.context().newPage(); await q.goto(url + '?mock=rtl');
-  await q.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await q.waitForTimeout(2500);
+  const bar = () => { const b = document.querySelector('#lostBar'); return b.hidden ? '' : document.querySelector('#lostRe').textContent; };
+  await q.waitForFunction(bar, null, { timeout: 15000 }); await q.waitForTimeout(1000);
+  const first = [await p.evaluate(state), await q.evaluate(state), await q.evaluate(bar)];
+  check('a second tab leaves the dongle where it is in use', first[0].src === 'rtl' && first[0].snr > 10 && first[1].src === 'sim' && first[2] === 'Hier gebruiken', first);
+  await q.click('#lostRe'); await q.waitForFunction(() => SRC === RTL, null, { timeout: 15000 });
+  await q.evaluate(() => RTL.close()); await q.evaluate(() => { switchSource(SIM); const real = RTL.open.bind(RTL); RTL.open = async d => { await new Promise(r => setTimeout(r, 700)); return real(d); }; reconnectRtl(); });
+  await p.waitForTimeout(400); await p.evaluate(() => reconnectRtl()); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await q.waitForFunction(() => !rtlBusy, null, { timeout: 15000 }); await p.waitForTimeout(500);
+  const race = [await p.evaluate(state), await q.evaluate(state)];
+  check('a tab that is still connecting also lets go when another tab takes the dongle', race[0].src === 'rtl' && race[1].src === 'sim' && await q.evaluate(bar) === 'Hier gebruiken' && !await q.evaluate(() => document.querySelector('#srcDlg').open), race.map(x => x.src));
+  await q.evaluate(() => reconnectRtl()); await q.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await q.waitForTimeout(2500);
   const [a, b] = [await p.evaluate(state), await q.evaluate(state)];
-  check('a second tab takes over the dongle', a.src === 'sim' && b.src === 'rtl' && b.snr > 10, { first: a.src, second: b });
-  await q.waitForTimeout(500); const w = await q.evaluate(() => ({ hidden: document.querySelector('#sndBar').hidden, text: document.querySelector('#sndMsg').textContent }));
+  check('a click in the second tab takes the dongle over', a.src === 'sim' && b.src === 'rtl' && b.snr > 10, { first: a.src, second: b });
+  await p.close(); await q.reload(); await q.waitForFunction(() => SRC === RTL, null, { timeout: 15000 });
+  await q.waitForTimeout(1500); const w = await q.evaluate(() => ({ hidden: document.querySelector('#sndBar').hidden, text: document.querySelector('#sndMsg').textContent }));
   check('says that the sound is still off after connecting by itself', !w.hidden && /klik/.test(w.text), w);
   await q.click('h1'); await q.waitForTimeout(2000); const c = await q.evaluate(state);
   check('the first click starts the sound', c.ctx === 'running' && c.fill > 0.05, c);
@@ -312,6 +322,23 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   await p.evaluate(() => { setMode('am'); setFreq(125000, { force: true }); }); await p.waitForTimeout(1500);
   const s = await p.evaluate(state); check('tunes after connecting outside the tuner range', s.src === 'rtl' && s.snr > 10, s);
 });
+{ // a tab opened in the background: no pictures are drawn, and it does not touch the dongle until it is looked at
+  const ctx = await browser.newContext(), p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(url + '?mock=rtl'); await p.click('#ccRtl'); await p.waitForFunction(() => SRC === RTL, null, { timeout: 20000 });
+  await p.evaluate(() => { S.mute = true; pushParams(); }); await p.waitForTimeout(900);
+  await p.waitForTimeout(700); const shown = await p.evaluate(() => !document.querySelector('#sndBar').hidden && document.querySelector('#sndBarFix').textContent);
+  await p.evaluate(() => { saveNow(); const o = JSON.parse(localStorage.getItem(STORE_KEY)); o.mute = true; localStorage.setItem(STORE_KEY, JSON.stringify(o)); window.saveNow = () => true; });      // also as stored by an older version
+  await ctx.addInitScript(() => { window.__hid = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hid }); const raf = window.requestAnimationFrame.bind(window); let wait = []; window.requestAnimationFrame = f => window.__hid ? wait.push(f) : raf(f); window.__show = () => { window.__hid = false; wait.forEach(f => raf(f)); wait = []; document.dispatchEvent(new Event('visibilitychange')); }; });
+  await p.reload(); await p.waitForTimeout(3000);
+  const h = await p.evaluate(() => ({ src: SRC.kind, mute: S.mute })); await p.evaluate(() => __show()); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 });
+  check('a background tab waits with the dongle, draws without errors, and a mute ends with the page', h.src === 'sim' && !h.mute && shown === 'Dempen uitzetten' && !errs.length, { h, shown, errs: errs.slice(0, 2) });
+  // a dongle that drops off USB for a moment comes back by itself, also while the page is in the background and when the first tries fail
+  await p.evaluate(() => { window.__hid = true; const real = RTL.open.bind(RTL); window.__n = 0; RTL.open = d => { if (++window.__n <= 2) { RTL.state = 'idle'; return Promise.reject(Object.assign(new Error('Unable to claim interface'), { name: 'NetworkError' })); } return real(d); }; RTL.lost('unplug'); });
+  await p.waitForFunction(() => SRC === SIM, null, { timeout: 5000, polling: 200 });
+  await p.evaluate(async () => { const d = (await navigator.usb.getDevices())[0], e = new Event('connect'); Object.defineProperty(e, 'device', { value: d }); navigator.usb.dispatchEvent(e); });
+  const back = await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000, polling: 200 }).then(() => true, () => false);
+  check('comes back after a short USB disconnect, also in the background', back, await p.evaluate(() => ({ tries: __n, card: document.querySelector('#srcDlg').open }))); await ctx.close();
+}
 { // signal processing must start every time: on Apple silicon it hung in about half of the page loads
   const page = await (await browser.newContext()).newPage(), bad = [];
   for (let i = 0; i < 16; i++) {

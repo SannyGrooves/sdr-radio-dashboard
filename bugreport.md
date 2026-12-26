@@ -197,6 +197,22 @@ The file stays on your computer. It holds the browser version and tuned frequenc
   and starts its filters again if an invalid number ever appears.
 - This does not explain the "gemeten 0" report above: with this bug the measurements went on.
 
+## Update: connected but silent, and "disconnects" (26 December)
+
+From the event log of the Mac: the dongle delivered 2.048 MS/s without errors and audio was running.
+
+- **Silence:** the console was muted (a click on DIAL A or the key m), and the mute was stored, so every reload was silent
+  again. A mute now ends with the page, and a bar shows **Dempen uitzetten** while it is on.
+- **Second tab:** a tab opened in the background took the dongle from the tab in use; the first one then reported
+  "RTL-SDR is bezet". A tab now connects by itself only when it is visible and no other tab uses the dongle; it shows
+  **Hier gebruiken**. A tab that is still connecting also lets go when another tab takes the dongle.
+- **Short USB disconnect:** a tab in the background did not connect again, and after a failed try the console waited for a
+  click. The tab that used the dongle now tries again after 1.5, 5, 15 and 60 seconds, also in the background.
+- **Flood of errors:** a background tab had no colour table for the waterfall yet: more than 43,000 errors in one log,
+  which pushed out older lines. The table is now made when it is first needed.
+- The dongle left USB twice that morning; once it came back on another port, so it was probably moved by hand. Nothing
+  in the log points to a change in PR 19 or later as the cause.
+
 ## Still open
 
 - **No test with a real dongle** on any system. The simulated one cannot show USB driver problems, such as Zadig on

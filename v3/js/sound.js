@@ -17,7 +17,7 @@ function soundProblem() {
   if (now - M.at > 1500) return { id: 'nodata', pill: 'geen signaal', bar: true,
     text: rtl ? 'De RTL-SDR is verbonden, maar er komen geen samples binnen. Steek de dongle opnieuw in.' : 'De signaalverwerking staat stil. Herlaad de pagina.' };
   if (S.oor) return { id: 'range', pill: 'buiten bereik', text: fmtFreq(S.f) + ' MHz valt buiten het bereik van deze bron. Kies een andere band, bijvoorbeeld FM.' };
-  if (S.mute) return { id: 'mute', pill: 'gedempt', fix: 'Dempen uitzetten', text: 'Het geluid is gedempt (DIAL A of toets m).' };
+  if (S.mute) return { id: 'mute', pill: 'gedempt', bar: true, fix: 'Dempen uitzetten', text: 'Het geluid is gedempt (DIAL A of toets m).' };
   if (S.vol <= -36) return { id: 'vol', pill: 'volume laag', fix: 'Volume herstellen', text: 'Het volume staat bijna dicht (' + S.vol + ' dB).' };
   if (rtl && S.f >= 87500 && S.f <= 108000 && S.mode !== 'wfm') return { id: 'mode', pill: 'verkeerde modus', bar: true, fix: 'Naar WFM',
     text: 'Je luistert in ' + modeText() + ' op de FM-omroepband. FM-zenders hoor je alleen goed in WFM.' };
