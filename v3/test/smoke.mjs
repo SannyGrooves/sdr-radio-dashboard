@@ -238,6 +238,14 @@ await run('rtl', async p => {      // every press of SCAN goes to the next signa
   check('SCAN while searching stops', s1[0] === 1 && s1[1] && s2 === 0, { s1, s2 });
   await p.evaluate(() => setFreq(99900, { force: true })); await next(); await p.click('#k_exit'); const e = await p.evaluate(() => [S.scan, S.f]);
   check('EXIT stops the scan on the signal', e[0] === 0 && e[1] === 100000, e);
+  await p.evaluate(() => setFreq(99900, { force: true })); await next(); await p.keyboard.press('m'); await p.keyboard.press('Escape'); const esc = await p.evaluate(() => [S.scan, S.f]);
+  check('Esc stops the scan, like EXIT', esc[0] === 0 && esc[1] === 100000, esc);
+  const bar = await p.evaluate(() => {      // the texts in the top bar of the enlarged scope, with every tag on
+    const real = tx, seen = [], keep = { ...S }; window.tx = (g, s, x, y, size, col, al, w) => { real(g, s, x, y, size, col, al, w); if (y <= 21) { const n = g.measureText(s).width; seen.push([s, al === 'center' ? x - n / 2 : al === 'right' ? x - n : x, n]); } };
+    Object.assign(S, { expand: true, f: 1296500, fine: true, nr: true, notch: true, sql: true }); M.buf = true; drawTft(T.spec); window.tx = real; Object.assign(S, keep); M.buf = false;
+    seen.sort((a, b) => a[1] - b[1]); return { texts: seen.map(a => a[0]), overlap: seen.filter((a, i) => i && a[1] < seen[i - 1][1] + seen[i - 1][2]).map(a => a[0]) };
+  });
+  check('nothing overlaps in the top bar of the enlarged scope', !bar.overlap.length && bar.texts.includes('1296.500.000') && bar.texts.includes('BUF'), bar);
   await p.evaluate(() => { S.mems = [100000, 100300].map(f => Object.assign(snapshot(), { f })); });
   await p.hover('#k_scan'); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); const m = await p.evaluate(() => S.scan);
   check('holding SCAN starts the memory scan', m === 2, m);

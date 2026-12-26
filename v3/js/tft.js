@@ -247,7 +247,12 @@ function drawTopBar(g) {
   if (S.nb) tags.push(['NB' + S.nb, 1]); if (S.nr) tags.push(['NR', 1]); if (S.notch) tags.push(['NOTCH', 1]); if (S.bc) tags.push(['ANF', 1]);
   if (S.sql) tags.push(['SQL', 1]); if (S.mch) tags.push(['M-CH', 1]); if (S.lock) tags.push(['LOCK', 1]); if (S.plock) tags.push(['P.LOCK', 1]); if (S.sleep) tags.push(['SLP' + S.sleep, 1]);
   if (M.ovf > 0.002) tags.push(['OVF', 2]); if (M.buf) tags.push(['BUF', 2]);
-  let x = 204; g.font = '600 8.5px ' + TFONT;
+  let x = 204;
+  if (S.expand) {      // enlarged scope: no frequency row, so the frequency stands before the tags, and warnings go first
+    const f = fmtFreq(S.f); tx(g, f, x, 21, 17, S.oor ? '#ff8a7a' : '#fff', 'left', 600); x += g.measureText(f).width + 7;
+    tags.sort((a, b) => (b[1] === 2) - (a[1] === 2));
+  }
+  g.font = '600 8.5px ' + TFONT;
   for (const [t, on] of tags) {
     const w = g.measureText(t).width + 8; if (x + w > 400) break;
     rr(g, x, 9, w, 12, 2); g.fillStyle = on === 2 ? '#9b1c1c' : on ? '#1f5fae' : '#23272f'; g.fill();
@@ -399,7 +404,7 @@ function drawTft(spec) {
   T.hits.length = 0;
   const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, '#1b1e24'); gr.addColorStop(1, '#0a0b0e'); g.fillStyle = gr; g.fillRect(0, 0, TW, 30);
   drawTopBar(g);
-  if (L.row2) drawRow2(g); else tx(g, fmtFreq(S.f), 226, 21, 19, '#fff', 'center', 600);
+  if (L.row2) drawRow2(g);
   drawHeader(g, L);
   drawScope(g, L, spec);
   if (MENU.open === 'func') drawFunc(g); else if (MENU.open) drawMenu(g);
