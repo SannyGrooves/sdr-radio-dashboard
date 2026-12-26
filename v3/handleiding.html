@@ -114,7 +114,7 @@
   <tr><td><span class="num">3</span></td><td>P.LOCK</td><td>paneelvergrendeling: alle knoppen, toetsen en het scherm geblokkeerd behalve POWER en P.LOCK</td><td></td></tr>
   <tr><td><span class="num">4</span></td><td>TIMER</td><td>slaaptimer 30 &rarr; 60 &rarr; 90 &rarr; 120 min &rarr; uit; daarna gaat POWER uit</td><td></td></tr>
   <tr><td><span class="num">5</span></td><td>PHONES</td><td>informatie: het geluid gaat naar het standaard-audioapparaat van de browser</td><td></td></tr>
-  <tr><td><span class="num">6</span></td><td>SCAN</td><td>1&times; bandscan van de huidige band met de TS-stap, 2&times; geheugenscan, 3&times; stop. Stopt 3,5 s op een signaal.</td><td></td></tr>
+  <tr><td><span class="num">6</span></td><td>SCAN</td><td>1&times; bandscan van de huidige band met de TS-stap, 2&times; geheugenscan, 3&times; stop. Blijft op een signaal staan tot 3,5 s nadat het weg is, en past daar de filterbreedte automatisch aan het signaal aan.</td><td></td></tr>
   <tr><td><span class="num">7</span></td><td>PRIO</td><td>prioriteitswacht: de huidige frequentie wordt elke 5 s gecontroleerd; bij een signaal blijft de ontvanger daar</td><td></td></tr>
   <tr><td><span class="num">8</span></td><td>DIAL A</td><td>AF-volume (&minus;40 &hellip; +6 dB)</td><td>dempen aan/uit</td></tr>
   <tr><td><span class="num">9</span></td><td>DIAL B</td><td>squelch (0 = open, 1&ndash;30 dB boven de ruis) <i>of</i> RF-gain. In RTL-modus = tunerversterking in de R820T-stappen 0&ndash;49,6 dB; AUTO zit bovenaan (van AUTO naar beneden = 49,6 dB)</td><td>wisselt squelch &harr; RF-gain</td></tr>
@@ -147,7 +147,7 @@
   <tr><th>#</th><th>Onderdeel</th><th>Betekenis</th><th>Aanraken</th></tr>
   <tr><td><span class="num t">1</span></td><td>Modusvak</td><td>USB, LSB, CW, CW-R, AM, FM, WFM, DV (D-STAR/P25/NXDN/dPMR/DCR)</td><td>volgende modus</td></tr>
   <tr><td><span class="num t">2</span></td><td>Bron</td><td><b>SIM</b> (geel) of <b>RTL</b> (groen)</td><td>toont de bron</td></tr>
-  <tr><td><span class="num t">3</span></td><td>FIL</td><td>filter 1 (breed), 2, 3 (smal)</td><td>volgende filter</td></tr>
+  <tr><td><span class="num t">3</span></td><td>FIL</td><td>filter 1 (breed), 2, 3 (smal). Automatisch op maat: QUICK of MENU &rsaquo; ONTVANGER &rsaquo; <b>Auto filterbreedte</b></td><td>volgende filter</td></tr>
   <tr><td><span class="num t">4</span></td><td>Statuslabels</td><td>FIJN (fijn afstemmen), SCAN, PRIO, AGC, P.AMP/ATT10/ATT20/ATT30, NB, NR, NOTCH, ANF, SQL, M-CH, LOCK, P.LOCK, SLP; rood: <b>OVF</b> (dongle overstuurd, verlaag de gain) en <b>BUF</b> (USB- of audiobuffer loopt achter)</td><td></td></tr>
   <tr><td><span class="num t">5</span></td><td>Klok</td><td>lokale tijd of UTC (MENU &rsaquo; OVERIG)</td><td></td></tr>
   <tr><td><span class="num t">6</span></td><td>S-meter</td><td>in dB&micro;V (0&ndash;80), oranje streep = piek. Bij RTL is de waarde een schatting (zie <a href="#beperkingen">beperkingen</a>)</td><td>toont dBm</td></tr>
@@ -184,11 +184,11 @@
 <div class="tw"><table>
   <tr><th>Sectie</th><th>Instellingen</th></tr>
   <tr><td>BRON</td><td><b>Signaalbron</b> (simulatie / RTL-SDR) &middot; <b>RTL-apparaat</b> &middot; <b>Tuner (gedetecteerd)</b>, bijv. R820T/R820T2 of R828D (RTL-SDR Blog V4) &middot; <b>Afstembereik</b> &middot; <b>Samplerate RTL</b> (250 kS/s, 1,024 &ndash; 3,2 MS/s; standaard 2,048; met "!" boven 2,4 MS/s) &middot; <b>RF-gain RTL</b> (AUTO of 0&ndash;49,6 dB) &middot; <b>PPM-correctie</b> (&minus;150 &hellip; +150) &middot; <b>Bias-T</b> &middot; <b>Direct sampling HF (Q-tak)</b> &middot; <b>Offset-tuning</b> &middot; <b>USB-transfers tegelijk</b> (4, 8 of 12; standaard 8) &middot; <b>Samplerate SIM</b> (256 kS/s, 1,024 of 2,048 MS/s)</td></tr>
-  <tr><td>ONTVANGER</td><td>Afstemstap (TS, AUTO per modus), AGC (snel/middel/traag/uit), ruisblanker NB 1/2, NR + niveau, notch + frequentie, beat cancel (ANF), squelch-niveau, CW-toonhoogte, de-emfase WFM 50 &micro;s (Europa) / 75 &micro;s (VS), DV-systeem, audio-uitgang links/beide/rechts</td></tr>
+  <tr><td>ONTVANGER</td><td><b>Auto filterbreedte</b> (tik op de regel: meet 1&ndash;3 s hoe breed het signaal is en zet het filter op maat; zonder signaal verandert er niets, bij DV ligt de breedte vast), afstemstap (TS, AUTO per modus), AGC (snel/middel/traag/uit), ruisblanker NB 1/2, NR + niveau, notch + frequentie, beat cancel (ANF), squelch-niveau, CW-toonhoogte, de-emfase WFM 50 &micro;s (Europa) / 75 &micro;s (VS), DV-systeem, audio-uitgang links/beide/rechts</td></tr>
   <tr><td>SCOPE</td><td>kleurverloop, watervalsnelheid, referentieniveau (<b>AUTO</b> houdt de ruisvloer net boven de onderrand, of vast 0 &hellip; &minus;60 dBm), dynamisch bereik (50&ndash;100 dB), middeling, zenderlabels (simulatie)</td></tr>
   <tr><td>OVERIG</td><td>klok lokaal/UTC, sneltoetsen aan/uit, pieptoon, kalibratie-overlay, standaardwaarden herstellen</td></tr>
 </table></div>
-<p><b>QUICK</b> bevat: signaalbron, TS, AGC, NB, NR, notch, squelch, RF-gain (RTL) of samplerate (SIM) en de-emfase.</p>
+<p><b>QUICK</b> bevat: signaalbron, auto filterbreedte, TS, AGC, NB, NR, notch, squelch, RF-gain (RTL) of samplerate (SIM) en de-emfase.</p>
 
 <h2 id="freq">5. Frequentie invoeren</h2>
 <p>Tik op de frequentie op het scherm, op de frequentie in de snelbalk (telefoon), of druk <kbd>g</kbd> / <kbd>Enter</kbd>.</p>

@@ -170,6 +170,7 @@ function menuItems(kind) {
     offs: opt('Offset-tuning (DC-piek ontwijken)', OFFON, () => S.rtlOffset ? 1 : 0, i => { S.rtlOffset = !!i; RTL.offsetTune = S.rtlOffset; pushParams(true); }),
     infl: opt('USB-transfers tegelijk', ['4', '8', '12'], () => clamp(Math.round(S.rtlInflight / 4) - 1, 0, 2), i => { S.rtlInflight = 4 * (i + 1); RTL.setInflight(S.rtlInflight); saveState(); }),
     srate: opt('Samplerate SIM', SIM_RATES.map(rateTxt), () => Math.max(0, SIM_RATES.indexOf(S.simRate)), i => simSetRate(SIM_RATES[i])),
+    afil: { n: 'Auto filterbreedte', act: true, get: () => AF.req && !AF.req.scan ? 'meten …' : fmtBw(bwHz()) + ' · tik', step: () => autoFilter() },
     ts: { n: 'Afstemstap (TS)', get: () => (S.tsAuto ? 'AUTO · ' : '') + tsText(S.ts), step: d => { if (S.tsAuto) { S.tsAuto = false; return; } const i = clamp(TS_LIST.indexOf(S.ts) + d, 0, TS_LIST.length - 1); S.ts = TS_LIST[i]; saveState(); } },
     agc: opt('AGC', AGC_LIST.map(a => AGC_NAME[a]), () => AGC_LIST.indexOf(S.agc), i => { S.agc = AGC_LIST[i]; pushParams(); }),
     nb: opt('Ruisblanker (NB)', ['UIT', 'NB 1', 'NB 2'], () => S.nb, i => { S.nb = i; pushParams(); }),
@@ -195,9 +196,9 @@ function menuItems(kind) {
     cal: opt('Kalibratie-overlay paneel', OFFON, () => document.body.classList.contains('cal') ? 1 : 0, i => { document.body.classList.toggle('cal', !!i); }),
     rst: { n: 'Standaardwaarden herstellen', get: () => 'tik ▶', step: () => { resetSettings(); } }
   };
-  if (kind === 'quick') return [I.src, I.ts, I.agc, I.nb, I.nr, I.notch, I.sql, rtl ? I.rgain : I.srate, I.de];
+  if (kind === 'quick') return [I.src, I.afil, I.ts, I.agc, I.nb, I.nr, I.notch, I.sql, rtl ? I.rgain : I.srate, I.de];
   return [head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
-    head('ONTVANGER'), I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
+    head('ONTVANGER'), I.afil, I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
     head('SCOPE'), I.pal, I.spd, I.ref, I.rng, I.avg, I.lab,
     head('OVERIG'), I.clk, I.keys, I.beep, I.cal, I.rst];
 }
@@ -364,7 +365,7 @@ function drawMenu(g) {
     let v = String(it.get()); g.font = '600 11.5px ' + TFONT; while (g.measureText(v).width > 190 && v.length > 4) v = v.slice(0, -2) + '…';
     tx(g, v, TW - (it.ro ? 10 : 60), y + 15, 11.5, sel ? '#fff' : it.ro ? '#9fd4ff' : '#ffd36b', 'right', 600);
     if (!it.ro) { tx(g, '◀', TW - 50, y + 15, 12, '#9fc3ff', 'center', 700); tx(g, '▶', TW - 14, y + 15, 12, '#9fc3ff', 'center', 700); }
-    hit(0, y, TW - 100, rh - 1, () => { MENU.sel = i; }, 'mrow:' + i);
+    hit(0, y, TW - 100, rh - 1, () => { MENU.sel = i; if (it.act) it.step(); }, 'mrow:' + i);
     if (!it.ro) hit(TW - 100, y, 100, rh - 1, null, 'marrow:' + i);
   }
 }

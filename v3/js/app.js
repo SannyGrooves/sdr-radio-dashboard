@@ -113,6 +113,49 @@ function setFilterScale(fac) {
   pushParams();
 }
 
+/* ---------- automatic filter width: the DSP worker measures how wide the signal is ---------- */
+const AF = { id: 0, req: null, timer: 0, set: null };      // set: the last automatic width and the one it replaced
+const passband = () => ({ lo: S.lo, hi: S.hi, cwW: S.cwW, shift: S.shift });
+/* the width to go back to: the one before the automatic width, or the current one if the user has set it */
+const manualPassband = () => { const a = AF.set; return a && a.mode === S.mode && a.now.lo === S.lo && a.now.hi === S.hi ? a.old : passband(); };
+function autoFilter(scan, tries = 3) {
+  if (AF.req && AF.req.f === S.f && AF.req.mode === S.mode) { if (!scan) AF.req.scan = false; return; }      // already measuring this signal
+  if (S.mode === 'dv') { if (!scan) tftPop('AUTO FILTER', 'vast bij DV'); return; }
+  if (S.oor) { if (!scan) tftPop('AUTO FILTER', 'buiten bereik'); return; }
+  if (S.dirtyPar) flushParams();
+  const m = S.mode, kind = isCW() ? 'cw' : m === 'usb' || m === 'lsb' ? 'ssb' : m, id = ++AF.id;
+  AF.req = { id, f: S.f, mode: m, scan: !!scan, tries: tries - 1 };
+  DSP.postMessage({ type: 'fit', id, kind, f: S.f * 1000 + (m === 'cw' ? S.shift : m === 'cwr' ? -S.shift : 0), side: m === 'usb' ? 1 : m === 'lsb' ? -1 : 0 });
+  clearTimeout(AF.timer);
+  AF.timer = setTimeout(() => { const r = AF.req; AF.req = null; S.dirtyUI = true; if (r && !r.scan) tftPop('AUTO FILTER', 'meten mislukt'); }, 4000);
+  if (!scan) tftPop('AUTO FILTER', 'meten …');
+}
+function onFit(m) {
+  const r = AF.req; if (!r || m.id !== r.id) return;
+  AF.req = null; clearTimeout(AF.timer); S.dirtyUI = true;
+  if (r.f !== S.f || r.mode !== S.mode) return;             // tuned away meanwhile
+  // a band scan stops as soon as the edge of a wide signal is in the filter: go on to the step in the middle of it
+  if (r.scan && S.scan === 1 && isWide()) {
+    const st = scanStep(), n = Math.round((m.mid || 0) / 1000 / st), f = Math.round((Math.round(S.f / st) + n) * st * 1000) / 1000;
+    if (n && Math.abs(n) <= 2 && f >= SCN.lo && f <= SCN.hi) { SCN.step = performance.now(); setFreq(f, { scan: true, force: true }); return; }
+  }
+  if (!m.ok) { if (!r.scan) { if (r.tries) autoFilter(false, r.tries); else tftPop('AUTO FILTER', 'geen signaal'); } return; }      // a pause in speech: listen a little longer
+  const old = manualPassband(), fit = (v, step, a, b) => clamp(Math.round(v / step) * step, a, b);
+  // the filter is symmetrical: take the wider side, unless it is so much wider that it must be a neighbouring signal
+  const edge = Math.min(Math.max(m.lo, m.hi), 1.5 * Math.min(m.lo, m.hi));
+  switch (S.mode) {
+    case 'wfm': S.hi = fit(edge, 1000, 60000, 110000); break;
+    case 'fm': S.hi = fit(edge, 100, 3500, 8000); break;
+    case 'am': S.hi = fit(edge, 100, 2000, 6000); break;
+    case 'cw': case 'cwr': S.cwW = fit(2.4 * Math.max(m.lo, m.hi), 10, 150, 800); cwUpdate(); break;
+    default: S.hi = S.lo + fit((S.mode === 'usb' ? m.hi : m.lo) - S.lo, 50, 1500, 3400);
+  }
+  AF.set = { old, now: passband(), mode: S.mode };
+  if (r.scan) SCN.fitted = true;
+  pushParams(); tftPop('AUTO FILTER', fmtBw(bwHz()));
+  LOG.add('filter', 'auto ' + fmtFreq(S.f) + ' ' + S.mode + ': ' + Math.round(bwHz()) + ' Hz (rand -' + Math.round(m.lo) + ' / +' + Math.round(m.hi) + ' Hz, ' + Math.round(m.snr) + ' dB)');
+}
+
 /* ===========================================================================
  * SIGNAL SOURCES + DSP
  * ========================================================================= */
@@ -211,6 +254,7 @@ function onDsp(e) {
   switch (m.type) {
     case 'boot': DSP.booted = true; DSP.pong = performance.now(); break;
     case 'pong': DSP.pong = performance.now(); break;
+    case 'fit': onFit(m); break;
     case 'meter':
       M.raw = m.dbm; M.snr = m.snr; M.noise = m.noise; M.sqlOpen = m.sql; M.ovf = m.ovf; M.dvLock = m.dvLock; M.at = performance.now(); M.rateMeas = m.rateMeas; M.fill = m.fill;
       if (m.under > M.under) { M.under = m.under; if (S.power) { M.buf = true; M.bufT = performance.now(); } }
@@ -614,12 +658,12 @@ function sPos(dbm) { return clamp((dbm + 107) / 80, 0, 1); }
 /* ===========================================================================
  * SCAN / PRIORITY WATCH / SLEEP TIMER
  * ========================================================================= */
-const SCN = { t: 0, hold: 0, lo: 0, hi: 0, idx: 0, step: 0, prioNext: 0, prioPhase: 0, prioUntil: 0, ret: null, sleepAt: 0 };
+const SCN = { t: 0, hold: 0, lo: 0, hi: 0, idx: 0, step: 0, prioNext: 0, prioPhase: 0, prioUntil: 0, ret: null, sleepAt: 0, tries: 0, fitted: false };
 function busyNow() { return !S.oor && M.snr > 9 && M.at - SCN.step > 90; }
 function scanToggle() {
   if (S.scan) { S.scan = 0; toast('Scan gestopt'); return; }
   const b = bandOf(S.f, null); SCN.lo = b ? b.a : S.f - 500; SCN.hi = b ? b.b : S.f + 500;
-  S.scan = 1; SCN.t = 0; SCN.hold = 0;
+  S.scan = 1; SCN.t = 0; SCN.hold = 0; SCN.tries = 0; SCN.fitted = false; Object.assign(S, manualPassband()); pushParams();
   toast('Bandscan: ' + fmtFreq(SCN.lo) + ' – ' + fmtFreq(SCN.hi) + ' (SCAN = geheugenscan)');
 }
 function scanMem() {
@@ -637,6 +681,7 @@ function sleepCycle() {
   SCN.sleepAt = n ? Date.now() + n * 60000 : 0; toast(n ? 'Slaaptimer: ' + n + ' min' : 'Slaaptimer uit'); S.dirtyUI = true;
 }
 function tickSleep() { if (S.sleep && Date.now() > SCN.sleepAt) { S.sleep = 0; if (S.power) audioStop(); toast('Slaaptimer: POWER uit'); if (S.dirtyPar) flushParams(); } }
+function scanStep() { return Math.max(S.ts, 0.01); }
 function tickScan(ts) {
   const busy = busyNow();
   if (S.prioOn && S.prio) {
@@ -650,11 +695,17 @@ function tickScan(ts) {
     if (SCN.prioPhase) return;
   }
   if (!S.scan) return;
-  if (busy) { SCN.hold = ts + 3500; return; }
+  if (busy) {      // stopped on a signal: fit the filter to it (a fading signal gets a few tries)
+    SCN.hold = ts + 3500;
+    if (!SCN.fitted && !AF.req && SCN.tries < 3) { SCN.tries++; autoFilter(true); }
+    return;
+  }
   if (ts < SCN.hold || ts - SCN.t < 140) return;
-  SCN.t = ts; SCN.step = performance.now();
+  SCN.t = ts; SCN.step = performance.now(); SCN.tries = 0;
+  // search on with the width from before this signal, unless the user has changed it here
+  if (SCN.fitted) { SCN.fitted = false; Object.assign(S, manualPassband()); }
   if (S.scan === 1) {
-    const st = Math.max(S.ts, 0.01); let f = S.f + st; if (f > SCN.hi) f = SCN.lo;
+    const st = scanStep(); let f = S.f + st; if (f > SCN.hi) f = SCN.lo;
     setFreq(Math.round(f / st) * st, { scan: true, force: true });
   } else { SCN.idx = (SCN.idx + 1) % S.mems.length; memRecall(SCN.idx); S.scan = 2; }
 }

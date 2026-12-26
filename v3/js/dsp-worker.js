@@ -9,7 +9,7 @@
  *      -> AGC, NR, beat cancel (auto notch), manual notch, squelch, volume -> AudioWorklet (MessagePort)
  *   IQ -> scope NCO -> half-band decimators -> 1024-point FFT -> spectrum for the TFT (dBm)
  *   IQ -> 2048-point FFT of the whole IQ window (wide spectrum panel)
- * Messages to the main thread: 'meter' (~15/s), 'spec' (~25/s), 'wide' (~12/s), 'stat'.
+ * Messages to the main thread: 'meter' (~15/s), 'spec' (~25/s), 'wide' (~12/s), 'stat', 'fit' (answer to 'fit').
  * ========================================================================= */
 importScripts('engine.js', 'scene.js');
 
@@ -196,16 +196,17 @@ let DV_LIST = null;
 /* ------------------------------------------------------------------ scope chain (TFT spectrum) */
 const SCOPE_N = 1024;
 class Scope {
-  constructor() { this.key = ''; this.ph = 0; this.dec = []; this.ring = new Float64Array(SCOPE_N * 2); this.rp = 0; this.filled = 0;
+  /* view: { scMid, scSpan } in Hz; the TFT scope follows the settings P */
+  constructor(view) { this.view = view || P; this.key = ''; this.ph = 0; this.dec = []; this.ring = new Float64Array(SCOPE_N * 2); this.rp = 0; this.filled = 0;
     this.win = blackmanHarris(SCOPE_N); let s = 0; for (const v of this.win) s += v; this.wsum = s; this.acc = new Float64Array(SCOPE_N); this.accN = 0; this.re = new Float64Array(SCOPE_N); this.im = new Float64Array(SCOPE_N); this.avgP = null; }
   configure(rate) {
-    let k = 0; while (rate / (1 << (k + 1)) >= P.scSpan / 0.8 && k < 12) k++;
+    let k = 0; while (rate / (1 << (k + 1)) >= this.view.scSpan / 0.8 && k < 12) k++;
     const key = rate + '|' + k;
     if (key !== this.key) { this.key = key; this.k = k; this.fd = rate / (1 << k); this.dec = []; for (let i = 0; i < k; i++) this.dec.push(new HalfBand()); this.filled = 0; this.avgP = null; }
   }
   process(re, im, n, center, rate, scratch) {
     this.configure(rate);
-    const fo = P.scMid - center, w = -TWO_PI * fo / rate, cw = Math.cos(w), sw = Math.sin(w);
+    const fo = this.view.scMid - center, w = -TWO_PI * fo / rate, cw = Math.cos(w), sw = Math.sin(w);
     let c = Math.cos(this.ph), s = Math.sin(this.ph);
     const xr = scratch.s1, xi = scratch.s2;
     for (let i = 0; i < n; i++) { const a = re[i], b = im[i]; xr[i] = a * c - b * s; xi[i] = a * s + b * c; const t = c * cw - s * sw; s = c * sw + s * cw; c = t; }
@@ -242,6 +243,73 @@ class Scope {
     return out;
   }
 }
+
+/* ------------------------------------------------------------------ automatic filter width */
+/* Looks at the spectrum around the tuned frequency for FIT_SEC of signal and finds where the signal ends on both sides.
+ * span: analysed width; smooth: averaging over neighbouring bins; gap: a hole this wide still belongs to the signal;
+ * drop: the edge is this many dB below the strongest part (or just above the noise); near: where the signal must be;
+ * skip: leave out the carrier when looking for the strongest part; valley: a dip of 8 dB beyond 'near' is the border
+ * with a neighbouring station (all in Hz, drop in dB). */
+const FIT_SEC = 0.8, FIT_PARTS = 8, FIT_RANK = 3;
+const FIT = {
+  wfm: { span: 480e3, smooth: 12e3, gap: 15e3, drop: 30, near: 75e3, skip: 0, valley: true },
+  fm: { span: 40e3, smooth: 500, gap: 1500, drop: 25, near: 3500, skip: 0 },
+  am: { span: 24e3, smooth: 200, gap: 800, drop: 35, near: 2000, skip: 250 },
+  ssb: { span: 10e3, smooth: 100, gap: 500, drop: 30, near: 2000, skip: 0 },
+  cw: { span: 4e3, smooth: 24, gap: 60, drop: 25, near: 250, skip: 0 }
+};
+class WidthFit {
+  constructor(m) {
+    this.id = m.id; this.side = m.side || 0; this.c = FIT[m.kind]; this.sc = new Scope({ scMid: m.f, scSpan: this.c.span });
+    this.parts = []; this.n = 0; this.key = '';
+  }
+  /* true when ready; the answer is then in this.result */
+  process(re, im, n, center, rate, scratch) {
+    const key = center + '|' + rate, sc = this.sc;
+    if (key !== this.key) { this.key = key; this.n = 0; this.parts = []; sc.key = ''; sc.acc.fill(0); sc.accN = 0; }      // retuned: start again
+    sc.process(re, im, n, center, rate, scratch); this.n += n;
+    if (sc.accN && this.n >= (this.parts.length + 1) * rate * FIT_SEC / FIT_PARTS) { this.parts.push(this.smooth()); sc.acc.fill(0); sc.accN = 0; }
+    if (this.parts.length < FIT_PARTS) return false;
+    // per frequency the 3rd highest of 8 short averages: speech pauses and Morse gaps do not make the signal look narrow,
+    // and one or two clicks do not hide it
+    this.p = new Float64Array(SCOPE_N); for (let i = 0; i < SCOPE_N; i++) this.p[i] = this.parts.map(a => a[i]).sort((a, b) => b - a)[FIT_RANK - 1];
+    this.result = this.edges(center, rate); return true;
+  }
+  /* spectrum with 0 Hz in the middle, averaged over neighbouring bins */
+  smooth() {
+    const N = SCOPE_N, a = this.sc.acc, inv = 1 / this.sc.accN, r = Math.max(1, Math.round(this.c.smooth / (this.sc.fd / N) / 2)), out = new Float64Array(N);
+    for (let i = 0; i < N; i++) { let s = 0; for (let j = -r; j <= r; j++) s += a[(i + j + N + N / 2) % N]; out[i] = s * inv / (2 * r + 1); }
+    return out;
+  }
+  /* { ok, lo, hi }: distance in Hz from the tuned frequency to the lower and the upper edge; mid: 0, or when tuned beside
+   * a station: how far away its middle is, so that a scan can go there */
+  edges(center, rate) {
+    const N = SCOPE_N, c = this.c, bin = this.sc.fd / N, p = this.p, mid = this.sc.view.scMid - center;
+    const lim = Math.floor(c.span / 2 / bin), at = k => Math.abs(k) <= lim && Math.abs(mid + k * bin) < rate * 0.46 ? p[N / 2 + k] : 0;
+    const all = []; for (let k = -lim; k <= lim; k++) { const v = at(k); if (v > 0) all.push(v); }
+    if (all.length < 32) return { ok: false };
+    all.sort((a, b) => a - b); const noise = all[Math.floor(all.length * 0.15)];
+    let peak = 0, top = 0, kp = 0;                         // top: with the carrier, only to see if there is a signal
+    for (let k = -lim; k <= lim; k++) {
+      const f = Math.abs(k * bin); if (f > c.near || k * this.side < 0) continue;
+      const v = at(k); if (v > top) { top = v; kp = k; } if (f >= c.skip && v > peak) peak = v;
+    }
+    if (top < noise * 4) return { ok: false };
+    const thr = Math.max(noise * 2.5, peak * Math.pow(10, -c.drop / 10)), gap = Math.max(2, Math.round(c.gap / bin));
+    const walk = (d, from) => {
+      let last = -1, low = Infinity, kLow = 0;
+      for (let k = 0; k <= lim && k - Math.max(last, 0) <= gap; k++) {
+        const v = at(from + d * k); if (v > thr) last = k;
+        if (c.valley && k * bin > c.near) { if (v < low) { low = v; kLow = k; } else if (v > low * 6.3) return Math.min(last, kLow) * bin; }
+      }
+      return last * bin;
+    };
+    const lo = walk(-1, 0), hi = walk(1, 0);
+    const mid0 = c.skip ? kp * bin : Math.min(lo, hi) < c.near * 0.35 ? kp * bin + (walk(1, kp) - walk(-1, kp)) / 2 : 0;      // AM: the carrier
+    return { ok: (this.side < 0 ? lo : this.side > 0 ? hi : Math.max(lo, hi)) >= 0, lo: Math.max(0, lo), hi: Math.max(0, hi), mid: mid0, snr: pow2db(top / noise) };
+  }
+}
+let fit = null;
 
 /* ------------------------------------------------------------------ wide FFT (whole IQ window) */
 const WN = 2048;
@@ -299,6 +367,7 @@ function onIQ(m) {
   const late = m.t && performance.timeOrigin + now - m.t > 120;
   if (!late && visible) SCOPE.process(re, im, n, m.center, rate, s);
   if (!late) wideFrame(re, im, n);
+  if (!late && fit && fit.process(re, im, n, m.center, rate, s)) { self.postMessage(Object.assign({ type: 'fit', id: fit.id }, fit.result)); fit = null; }
   // outputs
   if (now - lastMeter > 66) {
     lastMeter = now;
@@ -332,6 +401,7 @@ function handle(m) {
     case 'iq': if ((m.src || 'sim') !== activeSrc) break; try { onIQ(m); } catch (err) { console.error('dsp', err); self.postMessage({ type: 'error', msg: String(err && err.message || err) }); } break;
     case 'params': Object.assign(P, m.p); CH.notchF.set('notch', P.notchHz, 10, OUT_RATE); break;
     case 'iqPort': m.port.onmessage = ev => { handle(ev.data); m.port.postMessage({ ack: 1 }); }; break;   // IQ from sim-worker.js or usb-worker.js
+    case 'fit': fit = m.kind ? new WidthFit(m) : null; break;
     case 'ping': self.postMessage({ type: 'pong' }); break;
     case 'visible': visible = m.on; break;
     case 'audioPort': audioPort = m.port; OUT_RATE = m.rate; CH.key = ''; CH.res = new Resampler(); SCR = null;
