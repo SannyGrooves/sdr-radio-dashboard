@@ -19,6 +19,7 @@
 #             writes what happens (USB, sound, freezes, errors) to .run/console.log until 'log stop'
 #   log       show the end of the event log and the server log
 #   log stop  switch the event log off (the file is kept)      log clear   empty the event log
+#   autostart on | off   start the server when you log in to this Mac (without opening a browser)
 #   doctor    check macOS, browsers, server backends, permissions and the RTL-SDR dongle
 #   fix       repair permissions: execute bits, quarantine flags, ownership, line endings
 #   update    download and install the latest version (installed copy only)
@@ -44,6 +45,8 @@ BACKEND_FILE="$RUN_DIR/backend"
 LOG_FILE="$RUN_DIR/server.log"
 EVENT_LOG="$RUN_DIR/console.log"      # written by the server for js/log.js while LOG_FLAG exists
 LOG_FLAG="$RUN_DIR/log-on"
+AGENT_ID="sdr-console.server"
+AGENT="$HOME/Library/LaunchAgents/$AGENT_ID.plist"      # start at login
 DEFAULT_PORT=8765
 
 QUIET=0; ASSUME_YES=0; NO_BROWSER=0; NO_SUDO=0; WANT_PORT=""
@@ -425,14 +428,55 @@ do_update() {
   exec /bin/bash "$APP_DIR/get-mac.sh" --update --dir "$APP_DIR" ${WANT_PORT:+--port "$WANT_PORT"} $opt
 }
 
+xml() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+do_autostart() {   # "" | on | off
+  case "$1" in
+    on)
+      [ -f "$APP_DIR/.sdr-console-install" ] || die "this copy is not installed. Install it first with install-mac.sh."
+      ensure_run_dir
+      mkdir -p "${AGENT%/*}" || die "cannot create ${AGENT%/*}"
+      # AbandonProcessGroup: 'start' leaves the server running in the background and ends; macOS would stop the server with it
+      cat > "$AGENT" <<PLIST || die "cannot write $AGENT"
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$AGENT_ID</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$(xml "$TOOLS_DIR/sdr-console.sh")</string>
+    <string>start</string>
+    <string>--no-browser</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
+  <key>StandardOutPath</key><string>$(xml "$LOG_FILE")</string>
+  <key>StandardErrorPath</key><string>$(xml "$LOG_FILE")</string>
+</dict>
+</plist>
+PLIST
+      chmod 644 "$AGENT"
+      say "The SDR server now starts when you log in to this Mac. It does not open a browser."
+      say "macOS lists it as 'bash' under System Settings > General > Login Items." ;;
+    off)
+      if [ ! -f "$AGENT" ]; then say "The SDR server does not start at login."; return 0; fi
+      is_mac && launchctl bootout "gui/$(id -u)/$AGENT_ID" 2>/dev/null      # loaded at this login; a running server stays
+      rm -f "$AGENT" || die "cannot remove $AGENT"
+      say "The SDR server no longer starts at login." ;;
+    *) if [ -f "$AGENT" ]; then info "Start at login: on"; else info "Start at login: off"; fi ;;
+  esac
+}
+
 do_menu() {   # every choice runs as its own process, so an error or Ctrl+C there returns to the menu
-  local me="$TOOLS_DIR/sdr-console.sh" choice cmd state log rc
+  local me="$TOOLS_DIR/sdr-console.sh" choice cmd state log login rc
   cd "$HOME" 2>/dev/null || cd /              # an update replaces the install folder
   local asking=0
   trap '[ $asking = 1 ] && printf "\n(q = quit) Choose: "' INT     # bash goes on reading after Ctrl+C
   while :; do
     if server_running; then state="running at $(current_url)"; else state="stopped"; fi
     if log_on; then log="on"; else log="off"; fi
+    if [ -f "$AGENT" ]; then login="on"; else login="off"; fi
     printf '\n%s\n' "=== IC-R8600 SDR console: $state ==="
     cat <<MENU
   1) Open the console (starts it if needed)
@@ -444,6 +488,7 @@ do_menu() {   # every choice runs as its own process, so an error or Ctrl+C ther
   7) Show the log
   8) Event log on/off (now $log)
   9) Update to the latest version
+  s) Start the SDR server when you log in: on/off (now $login)
   u) Uninstall
   q) Quit this menu (a running console keeps running)
 MENU
@@ -455,6 +500,7 @@ MENU
       1) cmd="open" ;;    2) cmd="stop" ;;    3) cmd="restart" ;;
       4) cmd="status" ;;  5) cmd="doctor" ;;  6) cmd="fix" ;;
       7) cmd="log" ;;     8) if log_on; then cmd="log stop"; else cmd="start log"; fi ;;
+      s|S) if [ -f "$AGENT" ]; then cmd="autostart off"; else cmd="autostart on"; fi ;;
       9) cmd="update" ;;  u|U) cmd="uninstall" ;;
       q|Q) return 0 ;;
       "") continue ;;
@@ -468,7 +514,7 @@ MENU
   done
 }
 
-usage() { sed -n '2,34p' "$SELF" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,35p' "$SELF" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- main
 if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ "${SDR_ALLOW_ROOT:-0}" != 1 ]; then
@@ -477,7 +523,7 @@ fi
 if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ]; then CMD="menu"; else CMD="${1:-help}"; fi
 [ $# -gt 0 ] && shift
 SUB=""
-case "$CMD ${1:-}" in "start log"|"run log"|"restart log"|"log start"|"log stop"|"log clear") SUB="$1"; shift ;; esac
+case "$CMD ${1:-}" in "start log"|"run log"|"restart log"|"log start"|"log stop"|"log clear"|"autostart on"|"autostart off") SUB="$1"; shift ;; esac
 while [ $# -gt 0 ]; do
   case "$1" in
     --port) [ $# -ge 2 ] || die "--port needs a number"; WANT_PORT="$2"; shift ;;
@@ -502,6 +548,7 @@ case "$CMD" in
   log)       do_log "$SUB" ;;
   doctor)    do_doctor ;;
   menu)      do_menu ;;
+  autostart) do_autostart "$SUB" ;;
   update)    do_update ;;
   fix)       fix_permissions "$APP_DIR"; say "Permissions checked in $APP_DIR." ;;
   uninstall) [ -f "$APP_DIR/install-mac.sh" ] || die "install-mac.sh not found in $APP_DIR"
