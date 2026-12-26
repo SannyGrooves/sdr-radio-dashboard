@@ -27,11 +27,14 @@
   </nav>
 </header>
 
+<!-- over the page, not in it: a bar that appears must not move the screen under the mouse -->
+<div id="bars">
 <div id="lostBar" hidden role="alert"><span id="lostMsg">RTL-SDR losgekoppeld — simulatie actief</span>
   <button class="btn sm primary" id="lostRe" type="button">Opnieuw verbinden</button><button class="btn sm" id="lostX" type="button">Sluiten</button></div>
 
 <div id="sndBar" hidden role="alert"><span id="sndMsg"></span>
   <button class="btn sm primary" id="sndBarFix" type="button">Geluid aanzetten</button><button class="btn sm" id="sndBarMore" type="button">Geluidscontrole</button></div>
+</div>
 
 <!-- compact touch bar (< 900 px) -->
 <section id="mbar" aria-label="Snel afstemmen">
