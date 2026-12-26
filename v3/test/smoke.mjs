@@ -377,11 +377,11 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }), p = await ctx.newPage(), errs = [], got = {}; p.on('pageerror', e => errs.push(e.message));
   const st = (f, mode, hi, auto) => ({ f, mode, dv: 'dstar', fil: 1, lo: 50, hi, cwW: 500, shift: 0, ...(auto ? { auto: 1 } : {}) }), old = [st(98700, 'wfm', 71000, 1), st(7100, 'am', 3000), st(122100, 'am', 2300, 1)];
   rmSync(memFile, { force: true }); await ctx.addInitScript(o => { if (!localStorage.getItem('ic-r8600-sdr-console-v3')) localStorage.setItem('ic-r8600-sdr-console-v3', JSON.stringify({ mems: o, memIdx: 1 })); }, old);
-  const lists = () => p.evaluate(() => [S.mems.map(m => m.f).join(), S.scans.map(m => m.f).join(), S.memIdx]), sel = () => p.evaluate(() => [PB.count, PB.rows.filter(r => r.r).map(r => r.r.n).join()]);
+  const lists = () => p.evaluate(() => [S.mems.map(m => m.f).join(), S.scans.map(m => m.f).join(), S.memIdx]), sel = async n => { await p.waitForFunction(n => PB.count === n && PB.rows.filter(r => r.r).length === n, n, { timeout: 10000 }).catch(() => {}); return p.evaluate(() => [PB.count, PB.rows.filter(r => r.r).map(r => r.r.n).join()]); };
   await p.goto(url); await p.click('#ccSim'); await p.waitForFunction(() => PB.info && PB.info.scans === 2, null, { timeout: 25000 }); got.moved = await lists();
-  got.option = await p.evaluate(() => [...document.querySelector('#pbSrc').options].map(o => o.text)[1]); await p.selectOption('#pbSrc', 'scan'); await p.waitForTimeout(500); got.browser = await sel();
+  got.option = await p.evaluate(() => [...document.querySelector('#pbSrc').options].map(o => o.text)[1]); await p.selectOption('#pbSrc', 'scan'); got.browser = await sel(2);
   await p.click('.pbrow:not([hidden])'); await p.waitForTimeout(300); got.tuned = await p.evaluate(() => [S.f, S.mode, S.hi]);
-  await p.evaluate(() => { memStore(); S.scans.push(Object.assign(snapshot(), { f: 99100, auto: 1 })); scansChanged(); return memSaveAll(); }); await p.waitForFunction(() => PB.info.scans === 3, null, { timeout: 10000 }); await p.waitForTimeout(500); got.more = await sel();
+  await p.evaluate(() => { memStore(); S.scans.push(Object.assign(snapshot(), { f: 99100, auto: 1 })); scansChanged(); return memSaveAll(); }); await p.waitForFunction(() => PB.info.scans === 3, null, { timeout: 10000 }); got.more = await sel(3);
   await p.click('#scanGroup'); got.chips = await p.evaluate(() => [...document.querySelector('#presetList').children].map(b => b.textContent).join()); await p.click('#presetList button:nth-child(2)'); got.chip = await p.evaluate(() => [S.f, S.hi]);
   await p.reload(); await p.waitForTimeout(1000); got.reload = await lists(); got.file = JSON.parse(readFileSync(memFile, 'utf8')).length; rmSync(memFile, { force: true });
   const name = await p.evaluate(() => presetPoints().find(x => x.f === 122100).t);
