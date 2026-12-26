@@ -32,7 +32,7 @@ de console in Chrome of Edge. Komt de zip van internet, dan blokkeert Gatekeeper
 keer: Systeeminstellingen → Privacy en beveiliging → **Open toch** (of in Terminal: `bash ` + het
 bestand erin slepen + Enter). Zie handleiding.html, hoofdstuk 1.
 
-**Windows:** dubbelklik `start-windows.bat` in de map `v3` (Python 3.7+ nodig).
+**Windows:** dubbelklik `start-windows.bat` in de map `v3` (Python 3.7+ nodig). Het venster neemt daarna opdrachten aan (`sdr-console start`, `stop`, `status`, ...).
 **Linux:** `sh start-linux.sh` in de map `v3`.
 
 **Server starten bij het inloggen** (zonder browser): Mac: `sdr-console`, dan `s`. Windows: dubbelklik
@@ -51,9 +51,9 @@ udev, Android OTG) staat in **handleiding.html**.
 
 ### Logboek
 
-`sdr-console start log` (Windows: `start-windows.bat log`, Linux: `sh start-linux.sh log`) houdt in
+`sdr-console start log` (Linux: `sh start-linux.sh log`) houdt in
 `.run/console.log` bij wat er gebeurt: USB, geluid, haperingen, fouten en elke 10 s een statusregel. Het blijft
-aan tot `sdr-console log stop` (Windows/Linux: `nolog`). Het bestand blijft op je computer.
+aan tot `sdr-console log stop` (Linux: `nolog`). Het bestand blijft op je computer.
 
 ### Vereisten
 
@@ -86,7 +86,9 @@ v3/
   get-mac.sh                  macOS: online installer met één opdracht (kloont, start install-mac.sh, opent het menu)
   install-mac.sh              macOS-installer (bash install-mac.sh): kopie, rechten, commando sdr-console, PATH
   tools/sdr-console.sh        het commando sdr-console: menu, start, stop, status, open, log, doctor, fix, autostart, update, uninstall
-  start-windows.bat           Windows-starter (dubbelklik)
+  start-windows.bat           Windows-starter (dubbelklik): start de server en opent het opdrachtvenster
+  sdr-console.bat             Windows: het commando sdr-console (opdrachtvenster zonder commando)
+  tools/sdr-console.ps1       Windows: de uitvoering van dat commando, zelfde opdrachten als sdr-console.sh
   autostart-windows.bat       Windows: server starten bij het inloggen, aan of uit (dubbelklik)
   start-linux.sh              Linux-starter; meldt ook TV-driver en USB-rechten
   tools/sdr-server.py         mini-webserver voor Windows en Linux (juiste bestandstypen, geen oude cache)
@@ -123,6 +125,7 @@ v3/
   js/vendor/LICENSE-webrtlsdr.txt
   js/vendor/NOTICE-webrtlsdr.txt
   test/smoke.mjs              test in Chrome met de nep-dongle; draait via GitHub op macOS, Windows en Linux
+  test/windows-command.test.py  test van het commando sdr-console op Windows; draait via GitHub
   test/mock-usb.js            nep-RTL-SDR voor tests; alleen geladen met index.html?mock=... (zie handleiding §12)
 ```
 
@@ -162,7 +165,12 @@ reachable only from this Mac (127.0.0.1, first free port from 8765) and opens th
 Edge. If the zip came from the internet, Gatekeeper blocks the script the first time: System Settings →
 Privacy & Security → **Open Anyway** (or in Terminal: type `bash `, drag the file in, press Enter).
 
-**Windows:** double-click `start-windows.bat` in the `v3` folder (needs Python 3.7+).
+**Windows:** double-click `start-windows.bat` in the `v3` folder (needs Python 3.7+). The window then takes commands, and
+`sdr-console` works in every new Command Prompt or PowerShell window.
+
+**Commands (Mac and Windows):** `sdr-console start | stop | status | open | log | doctor | fix | autostart | update | uninstall`.
+The command window also opens with `start-mac.command`; the server keeps running when you close it, until `stop`.
+
 **Linux:** `sh start-linux.sh` in the `v3` folder.
 
 **Start the server at login** (without a browser): Mac: `sdr-console`, then `s`. Windows: double-click
@@ -180,8 +188,8 @@ bands, mobile use and drivers (Zadig, Linux udev, Android OTG).
 
 ### Event log
 
-`sdr-console start log` (Windows: `start-windows.bat log`, Linux: `sh start-linux.sh log`) records USB events, sound,
-freezes, errors and a status line every 10 s in `.run/console.log`, until `sdr-console log stop` (Windows/Linux:
+`sdr-console start log` (Linux: `sh start-linux.sh log`) records USB events, sound,
+freezes, errors and a status line every 10 s in `.run/console.log`, until `sdr-console log stop` (Linux:
 `nolog`). The file stays on your computer.
 
 ### Requirements

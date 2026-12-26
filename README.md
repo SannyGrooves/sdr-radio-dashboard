@@ -74,8 +74,11 @@ Chrome or Edge, and then **stays open with a menu**:
   s) Start the SDR server when you log in: on/off (now off)
   u) Uninstall
   q) Quit this menu (a running console keeps running)
+Or type a command: start | stop | status | open | log | doctor | fix | autostart | update | uninstall
+sdr-console>
 ```
 
+- **Commands:** type a number, or a command such as `status` or `sdr-console status`. Enter shows the menu again.
 - **Menu again later:** type `sdr-console` in any Terminal window. All commands are listed under Option B.
 - **Update:** choose `9`, or run `sdr-console update`. The installed copy does not update by itself.
 - **Start with your Mac:** choose `s`, see [Start the server when you log in](#start-the-server-when-you-log-in).
@@ -139,8 +142,8 @@ Tools or Homebrew) or the built-in Ruby. Force one with `SDR_SERVER=python sdr-c
 ### Option C – double-click, without installing
 
 Open the `v3` folder and double-click **`start-mac.command`**. It repairs the permissions in that folder,
-starts the same local server and opens Chrome or Edge. Close the Terminal window (or press
-<kbd>Ctrl</kbd>+<kbd>C</kbd>) to stop it.
+starts the same local server and opens Chrome or Edge. The Terminal window then takes the same commands as `sdr-console`.
+The server keeps running when you close the window; type `stop` first to stop it.
 
 If macOS blocks the file the first time (downloaded from the internet):
 
@@ -177,8 +180,30 @@ to connect**). Use a plain USB-C to USB-A adapter; an unpowered hub may not give
    ```
    (or from [python.org](https://www.python.org/downloads/) or the Microsoft Store).
 3. Open the `v3` folder and double-click **`start-windows.bat`**. It starts the local server and opens Chrome or Edge.
+   The window stays open as a **command window**, with the same menu and commands as on a Mac.
    If SmartScreen warns about the downloaded file: **More info › Run anyway**.
-4. Close the window (or press <kbd>Ctrl</kbd>+<kbd>C</kbd>) to stop.
+4. Type `stop` to stop the server. It keeps running when you only close the window.
+
+After the first start, `sdr-console` also works in every new Command Prompt or PowerShell window:
+
+```
+sdr-console start | stop | status | open | log | doctor | fix | autostart | update | uninstall
+```
+
+| Command | What it does on Windows |
+|---|---|
+| `sdr-console` | the command window with the menu |
+| `sdr-console start` / `stop` / `restart` | start the server without a window and open Chrome or Edge / stop it / both |
+| `sdr-console status` / `open` | is it running, and where / open the console in the browser |
+| `sdr-console start log`, `log`, `log stop`, `log clear` | the [event log](#event-log): on, show, off, empty |
+| `sdr-console doctor` | check Windows, Python, browsers, files, and whether the dongle has the WinUSB driver |
+| `sdr-console fix` | remove the "downloaded from the internet" mark, make files writable, repair the command and the startup item |
+| `sdr-console autostart on` / `off` | start the server when you log in, or stop doing that |
+| `sdr-console update` | get the latest version (a git clone uses `git pull`); your stored stations are kept |
+| `sdr-console uninstall` | stop the server and remove the startup item and the command; you delete the `v3` folder yourself |
+
+The command is a small file, `sdr-console.cmd`, in `%LOCALAPPDATA%\Microsoft\WindowsApps`. Moved the `v3` folder? Start
+`start-windows.bat` there once, or `sdr-console.bat fix`.
 
 By hand: `python v3\tools\sdr-server.py --open`. Do not use `python -m http.server`: on some Windows PCs it sends
 JavaScript with the wrong file type, and the USB driver and smooth audio then fail to load.
@@ -283,10 +308,10 @@ The server then runs in the background after every login, without opening a brow
 | System | Switch on | Switch off | Where your system lists it |
 |---|---|---|---|
 | macOS (installed with Option A or B) | `sdr-console`, then `s` | `s` again | System Settings › General › Login Items, as *bash* |
-| Windows | double-click `v3\autostart-windows.bat`, then `Y` | the same, then `N` | Task Manager › Startup apps |
+| Windows | `sdr-console autostart on`, or double-click `v3\autostart-windows.bat`, then `Y` | `sdr-console autostart off`, or the same, then `N` | Task Manager › Startup apps |
 | Linux | `sh v3/start-linux.sh autostart` | `sh v3/start-linux.sh noautostart` | Startup Applications / Autostart of your desktop |
 
-Without a menu: `sdr-console autostart on` or `off`, and `autostart-windows.bat on` or `off`. On Windows and Linux, switch it on
+Without a menu: `sdr-console autostart on` or `off` (Mac and Windows). On Windows and Linux, switch it on
 again after you move the `v3` folder; on Windows also after you install another Python version. On Linux it needs a desktop
 that starts `~/.config/autostart` programs (GNOME, KDE, Xfce, Cinnamon, MATE, …).
 
@@ -299,14 +324,14 @@ For finding out afterwards why the sound stuttered, stopped, or the dongle dropp
 | System | Switch on | Switch off |
 |---|---|---|
 | macOS | `sdr-console start log` | `sdr-console log stop` |
-| Windows (Command Prompt, in `v3`) | `start-windows.bat log` | `start-windows.bat nolog` |
+| Windows | `sdr-console start log` | `sdr-console log stop` |
 | Linux | `sh v3/start-linux.sh log` | `sh v3/start-linux.sh nolog` |
 
 The log is `.run/console.log` in the console's folder (macOS install: `~/Applications/SDR-Console/.run/console.log`).
 It records USB connections, drops and errors, sound interruptions, page freezes, script errors and a status line every
 10 seconds. It works on a console that is already open, and then includes what happened since that page was loaded. It
 stays on after a restart; above 5 MB the old part moves to `console.log.1`. The file never leaves your computer by
-itself. It contains your browser version and the frequencies you tuned to; on macOS also the output of
+itself. It contains your browser version and the frequencies you tuned to; on macOS and Windows also the output of
 `sdr-console doctor` (with your user name). Attach it when you report a problem.
 
 ---
