@@ -132,14 +132,24 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             super().do_GET()
 
+    def refuse(self, code, length):
+        """Read the body first: closing with unread data resets the connection, and the browser never sees the answer."""
+        left = min(int(length), 20 * LOG_MAX_BODY) if length.isascii() and length.isdigit() else 0
+        while left > 0:
+            part = self.rfile.read(min(left, 65536))
+            if not part:
+                break
+            left -= len(part)
+        self.send_error(code)
+
     def do_POST(self):
         length = self.headers.get('Content-Length', '')
         if not self.is_log() and not self.is_stations():
-            self.send_error(405)
+            self.refuse(405, length)
         elif not self.headers.get('X-SDR-Log' if self.is_log() else 'X-SDR-Stations'):      # keeps other web sites out: a browser refuses to send it to another origin
-            self.send_error(403)
+            self.refuse(403, length)
         elif not (length.isascii() and length.isdigit()) or int(length) > LOG_MAX_BODY:
-            self.send_error(413)
+            self.refuse(413, length)
         elif self.is_stations():
             data = self.rfile.read(int(length))
             try:

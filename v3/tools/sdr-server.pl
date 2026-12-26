@@ -77,6 +77,16 @@ sub reply {
   return $code;
 }
 
+# read the body before refusing it: closing with unread data resets the connection, and the browser never sees the answer
+sub refuse {
+  my ($c, $head, $code, $text, $extra) = @_;
+  my $len = $head->{'content-length'} || '';
+  my $left = $len =~ /^\d{1,9}$/ ? $len : 0;
+  $left = 20 * $LOG_MAX_BODY if $left > 20 * $LOG_MAX_BODY;
+  while ($left > 0) { my $n = read($c, my $buf, $left < 65536 ? $left : 65536); last unless $n; $left -= $n; }
+  return reply($c, $code, $text, undef, $extra);
+}
+
 # The X-SDR-Log header keeps other web sites out: a browser refuses to send it to another origin.
 sub log_request {
   my ($c, $method, $head) = @_;
@@ -84,8 +94,8 @@ sub log_request {
   my $on = -e "$real_root/.run/log-on";
   if ($method eq 'POST') {
     my $len = $head->{'content-length'} || '';
-    return reply($c, 403, 'Forbidden') unless $head->{'x-sdr-log'};
-    return reply($c, 413, 'Payload Too Large') unless $len =~ /^\d{1,9}$/ && $len <= $LOG_MAX_BODY;
+    return refuse($c, $head, 403, 'Forbidden') unless $head->{'x-sdr-log'};
+    return refuse($c, $head, 413, 'Payload Too Large') unless $len =~ /^\d{1,9}$/ && $len <= $LOG_MAX_BODY;
     my ($body, $got) = ('', 0);
     while ($got < $len) { my $n = read($c, $body, $len - $got, $got); last unless $n; $got += $n; }
     return reply($c, 400, 'Bad Request') if $got != $len;
@@ -107,8 +117,8 @@ sub stations_request {
   my $fresh = "Cache-Control: no-cache\r\n";
   if ($method eq 'POST') {
     my $len = $head->{'content-length'} || '';
-    return reply($c, 403, 'Forbidden') unless $head->{'x-sdr-stations'};
-    return reply($c, 413, 'Payload Too Large') unless $len =~ /^\d{1,9}$/ && $len <= $LOG_MAX_BODY;
+    return refuse($c, $head, 403, 'Forbidden') unless $head->{'x-sdr-stations'};
+    return refuse($c, $head, 413, 'Payload Too Large') unless $len =~ /^\d{1,9}$/ && $len <= $LOG_MAX_BODY;
     my ($body, $got) = ('', 0);
     while ($got < $len) { my $n = read($c, $body, $len - $got, $got); last unless $n; $got += $n; }
     return reply($c, 400, 'Bad Request') if $got != $len || $body !~ /^\s*\[.*\]\s*$/s;
@@ -143,8 +153,8 @@ sub serve {
     if (!defined $method) { $code = reply($c, 400, 'Bad Request'); return; }
     if ($uri =~ m{^/log(?:\?|$)}) { $code = log_request($c, $method, \%head); $quiet = $code == 200; return; }
     if ($uri =~ m{^/stations(?:\?|$)}) { $code = stations_request($c, $method, \%head); return; }
+    if ($method ne 'GET' && $method ne 'HEAD') { $code = refuse($c, \%head, 405, 'Method Not Allowed', "Allow: GET, HEAD\r\n"); return; }
     alarm 0;
-    if ($method ne 'GET' && $method ne 'HEAD') { $code = reply($c, 405, 'Method Not Allowed', undef, "Allow: GET, HEAD\r\n"); return; }
     my $path = $uri;
     $path =~ s/[?#].*//s;
     $path =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/ge;
