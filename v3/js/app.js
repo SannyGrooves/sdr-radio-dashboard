@@ -74,7 +74,7 @@ const DEF = {
 };
 const S = JSON.parse(JSON.stringify(DEF));
 Object.assign(S, { power: false, dirtyUI: true, dirtyPar: true, clearWf: false, hold: false, oor: false, scan: 0, memSave: true, sleep: 0, plock: false, prioOn: false, prio: null, rtlBias: false });
-const SAVE_KEYS = Object.keys(DEF);
+const SAVE_KEYS = Object.keys(DEF).filter(k => k !== 'mute');      // a mute ends with the page: kept, it left the console silent after every reload
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY); if (!raw) return;
@@ -272,6 +272,7 @@ function flushParams() {
 let specNew = false, lastRow = 0, dspErrT = 0;
 const ROW_MS = { slow: 110, med: 55, fast: 28 };
 let WS = null, LUT = null, lutKey = '';
+function syncLut() { if (S.palette !== lutKey) { lutKey = S.palette; LUT = buildLut(S.palette); } return LUT; }      // also needed before the first picture: a tab opened in the background draws none
 function onDsp(e) {
   const m = e.data;
   switch (m.type) {
@@ -289,7 +290,7 @@ function onDsp(e) {
       break;
     case 'wide':
       { const md = median(m.db); if (md > -199) M.wideMed += (md - M.wideMed) * (Math.abs(md - M.wideMed) > 15 ? 1 : 0.1); }
-      if (WS && S.wide) WS.push(m.db, m.center, m.rate, LUT, wideRef() - S.range, S.range - 8);
+      if (WS && S.wide) WS.push(m.db, m.center, m.rate, syncLut(), wideRef() - S.range, S.range - 8);
       break;
     case 'error':
       console.error('DSP:', m.msg);
@@ -429,12 +430,30 @@ function connectRtl(fromPower) {
   if (fromPower) toast('Kies je RTL-SDR (of annuleer voor de simulatie)');
   p.then(dev => openRtl(dev), e => handleRtlErr(e, 'request'));
 }
-/* one tab at a time can use the dongle: the tab that connects asks the others to let go */
+/* one tab at a time can use the dongle. A click on connect takes it from the other tab ('take'); a tab that connects
+ * by itself first asks ('who') and leaves it where it is in use ('mine') */
 const TABS = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('sdr-console-usb');
-if (TABS) TABS.onmessage = e => { if (e.data === 'take' && SRC === RTL) RTL.lost('taken'); };
-async function openRtl(dev, auto) {
+let onMine = null, opening = false, takeAsked = false;      // takeAsked: another tab wants the dongle while this one is still opening it
+if (TABS) TABS.onmessage = e => {
+  if (e.data === 'take') { if (SRC === RTL) RTL.lost('taken'); else if (opening) takeAsked = true; }
+  else if (e.data === 'who' && (SRC === RTL || opening)) TABS.postMessage('mine');
+  else if (e.data === 'mine' && onMine) onMine();
+};
+const usedElsewhere = () => !TABS ? Promise.resolve(false) : new Promise(res => {
+  const end = v => { clearTimeout(t); onMine = null; res(v); }, t = setTimeout(end, 400, false);
+  onMine = () => end(true); TABS.postMessage('who');
+});
+function lostBar(text, button = 'Opnieuw verbinden') { $('#lostMsg').textContent = text; $('#lostRe').textContent = button; $('#lostBar').hidden = false; }
+/* quiet: no error window, another try follows */
+async function openRtl(dev, auto, quiet) {
   if (rtlBusy || SRC === RTL) return false;
   rtlBusy = true; S.dirtyUI = true;
+  const elsewhere = () => {
+    rtlBusy = opening = REC.want = REC.had = false; S.dirtyUI = true; cardStatus(''); cardClose(); LOG.add('usb', 'niet verbonden: in gebruik in een ander tabblad');
+    lostBar('De RTL-SDR is in gebruik in een ander tabblad met de console — hier loopt de simulatie', 'Hier gebruiken'); return false;
+  };
+  if (auto && await usedElsewhere()) return elsewhere();
+  opening = true; takeAsked = false;
   if (TABS) TABS.postMessage('take');
   const name = ((dev.manufacturerName || '') + ' ' + (dev.productName || '')).trim() || 'RTL2832U';
   cardStatus((auto ? 'Automatisch opnieuw verbinden met ' : 'Verbinden met ') + name + ' …');
@@ -442,12 +461,19 @@ async function openRtl(dev, auto) {
   const fHz = S.f * 1000;
   RTL.want = RTL.inRange(fHz) ? windowFor(RTL) : null;
   try { await RTL.open(dev); }
-  catch (e) { handleRtlErr(e, e.stage || 'open'); return false; }
-  rtlBusy = false;
+  catch (e) {
+    if (takeAsked) return elsewhere();
+    opening = false;
+    if (quiet) { rtlBusy = false; cardStatus(''); S.dirtyUI = true; SND.lastErr = (e.stage || 'open') + ': ' + e.message; console.warn('RTL-SDR verbinden mislukt, nieuwe poging volgt', e); }
+    else handleRtlErr(e, e.stage || 'open');
+    return false;
+  }
+  rtlBusy = opening = false; REC.had = true; REC.want = false; REC.okAt = performance.now();
   S.rtlRate = RTL.rate;
   LOG.add('usb', 'verbonden: ' + name + ', ' + RTL.tunerName + ', ' + RTL.rate + ' S/s, ' + RTL.mode);
   switchSource(RTL);
   S.srcPref = 'rtl'; saveState();
+  if (takeAsked) { cardClose(); RTL.lost('taken'); return false; }
   $('#lostBar').hidden = true;
   cardStatus(''); cardError(null); $('#ccErr').dataset.kind = '';
   cardClose();
@@ -468,30 +494,37 @@ function switchSource(src) {
 function useSim(user) {
   if (SRC === RTL || RTL.state !== 'idle') RTL.close().catch(e => console.warn(e));
   switchSource(SIM);
-  if (user) { S.srcPref = 'sim'; saveState(); toast('Simulatie actief'); }
+  if (user) { REC.had = REC.want = false; S.srcPref = 'sim'; saveState(); toast('Simulatie actief'); }
   S.dirtyUI = true;
 }
 RTL.on('lost', reason => {
   if (SRC !== RTL) return;
-  if (reason === 'taken') autoStop();      // do not take it back from the other tab
+  if (performance.now() - REC.okAt > 60000) REC.n = 0;      // it worked for a while: a new problem, not the same one again
+  if (reason === 'taken') { REC.had = false; autoStop(); }      // do not take it back from the other tab
   switchSource(SIM);
   const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven', taken: 'wordt nu in een ander tabblad gebruikt' }[reason] || 'losgekoppeld';
-  $('#lostMsg').textContent = 'RTL-SDR ' + why + ' — simulatie actief';
-  $('#lostBar').hidden = false;
+  lostBar('RTL-SDR ' + why + ' — simulatie actief', reason === 'taken' ? 'Hier gebruiken' : undefined);
   toast('RTL-SDR ' + why + ' — simulatie actief', 6000);
   if (reason !== 'unplug' && reason !== 'taken') autoReconnect();
 });
-/* a USB hiccup (not a pulled plug): try once by itself; if it fails again within a minute the button remains */
-let lastAuto = -Infinity;
+/* a USB hiccup (not a pulled plug): connect again by itself, with longer pauses; after the last try the button remains.
+ * had: this tab was the last to use the dongle; want: connect as soon as the tab is visible */
+const REC = { n: 0, timer: 0, okAt: -Infinity, had: false, want: false };
+const REC_WAIT = [1500, 5000, 15000, 60000];
 function autoReconnect() {
-  if (performance.now() - lastAuto < 60000) return;
-  lastAuto = performance.now();
-  setTimeout(async () => {
+  if (REC.timer || rtlBusy || SRC === RTL) return;
+  if (REC.n >= REC_WAIT.length && !AS.on) return;             // the autoscan keeps trying, once a minute
+  const last = REC.n >= REC_WAIT.length - 1, wait = REC_WAIT[Math.min(REC.n, REC_WAIT.length - 1)]; REC.n++;
+  REC.timer = setTimeout(async () => {
+    REC.timer = 0; let again = false;
     try {
+      if (SRC !== SIM || S.srcPref !== 'rtl' || rtlBusy) return;
       const d = (await withTimeout(navigator.usb.getDevices(), 3000, 'getDevices')).find(isRtlDevice);
-      if (d && SRC === SIM && S.srcPref === 'rtl' && !rtlBusy) { toast('Opnieuw verbinden met de RTL-SDR …'); await openRtl(d, true); }
-    } catch (e) { console.warn('auto reconnect', e); }
-  }, 1500);
+      if (!d) return;                                          // unplugged: the 'connect' event takes over
+      toast('Opnieuw verbinden met de RTL-SDR …'); again = !await openRtl(d, true, !last || AS.on) && REC.had;
+    } catch (e) { console.warn('auto reconnect', e); again = true; }
+    if (again) autoReconnect();
+  }, wait);
 }
 RTL.on('error', e => { toast('RTL-SDR: ' + (e && e.message || e), 3500); });
 let bufWarned = false, badSecs = 0, dropSeen = 0;
@@ -523,15 +556,21 @@ function initUsb() {
   if (RtlSource.unsupportedReason()) return;
   navigator.usb.addEventListener('connect', e => {
     if (!isRtlDevice(e.device)) return;
-    if (S.srcPref === 'rtl' && SRC === SIM && !rtlBusy && !document.hidden) { toast('RTL-SDR aangesloten — verbinden …'); setTimeout(() => openRtl(e.device, true), 400); }
+    if (S.srcPref !== 'rtl' || SRC !== SIM) return;
+    if (document.hidden && !REC.had) { REC.want = true; return; }      // the tab that used it goes on, also in the background
+    toast('RTL-SDR aangesloten — verbinden …');
+    setTimeout(async () => { if (!await openRtl(e.device, true, REC.had) && REC.had) autoReconnect(); }, 400);
   });
   navigator.usb.addEventListener('disconnect', e => { if (RTL.dev && e.device === RTL.dev) RTL.lost('unplug'); });
-  if (S.srcPref === 'rtl') {                 // earlier visit: reconnect without a prompt
+  const auto = () => {                       // earlier visit: reconnect without a prompt
+    REC.want = false;
     withTimeout(navigator.usb.getDevices(), 3000, 'getDevices').then(list => {
       const d = list.find(isRtlDevice);
       if (d) openRtl(d, true); else cardStatus('Je RTL-SDR is niet aangesloten of nog niet toegestaan; de simulatie draait.');
     }).catch(e => { console.warn('getDevices', e); });
-  }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && REC.want && S.srcPref === 'rtl' && SRC === SIM && !rtlBusy) auto(); });
+  if (S.srcPref === 'rtl') { if (document.hidden) REC.want = true; else auto(); }
 }
 
 /* ---------- RTL settings (MENU) ---------- */
@@ -859,7 +898,7 @@ function frame(ts) {
   M.dbm += (M.raw - M.dbm) * k;
   if (M.dbm > M.peak) { M.peak = M.dbm; M.peakT = ts; } else if (ts - M.peakT > 900) M.peak = Math.max(M.dbm, M.peak - 0.4 * n60);
   if (M.buf && performance.now() - M.bufT > 2500) M.buf = false;
-  if (S.palette !== lutKey) { lutKey = S.palette; LUT = buildLut(S.palette); }
+  syncLut();
   if (S.clearWf) { S.clearWf = false; tftClearWf(); if (WS) WS.clear(); }
   const tv = tvView(); tftSyncView(tv.vs, tv.span);
   if (specNew && !S.hold && ts - lastRow > ROW_MS[S.wfSpeed]) { specNew = false; lastRow = ts; tftPushRow(T.spec, LUT, scopeRef() - S.range, S.range - 8); }
