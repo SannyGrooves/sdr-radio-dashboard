@@ -249,18 +249,19 @@ class Scope {
  * span: analysed width; smooth: averaging over neighbouring bins; gap: a hole this wide still belongs to the signal;
  * drop: the edge is this many dB below the strongest part (or just above the noise); near: where the signal must be;
  * skip: leave out the carrier when looking for the strongest part; valley: a dip of 8 dB beyond 'near' is the border
- * with a neighbouring station (all in Hz, drop in dB). */
+ * with a neighbouring station; core, reach: half the window to find the middle of a station, and how far to look
+ * (all in Hz, drop in dB). */
 const FIT_SEC = 0.8, FIT_PARTS = 8, FIT_RANK = 3;
 const FIT = {
-  wfm: { span: 480e3, smooth: 12e3, gap: 15e3, drop: 30, near: 75e3, skip: 0, valley: true },
-  fm: { span: 40e3, smooth: 500, gap: 1500, drop: 25, near: 3500, skip: 0 },
+  wfm: { span: 480e3, smooth: 12e3, gap: 15e3, drop: 30, near: 75e3, skip: 0, valley: true, core: 60e3, reach: 120e3 },
+  fm: { span: 40e3, smooth: 500, gap: 1500, drop: 25, near: 3500, skip: 0, core: 3000, reach: 13e3 },
   am: { span: 24e3, smooth: 200, gap: 800, drop: 35, near: 2000, skip: 250 },
   ssb: { span: 10e3, smooth: 100, gap: 500, drop: 30, near: 2000, skip: 0 },
   cw: { span: 4e3, smooth: 24, gap: 60, drop: 25, near: 250, skip: 0 }
 };
 class WidthFit {
   constructor(m) {
-    this.id = m.id; this.side = m.side || 0; this.c = FIT[m.kind]; this.sc = new Scope({ scMid: m.f, scSpan: this.c.span });
+    this.id = m.id; this.kind = m.kind; this.side = m.side || 0; this.c = FIT[m.kind]; this.sc = new Scope({ scMid: m.f, scSpan: this.c.span });
     this.parts = []; this.n = 0; this.key = '';
   }
   /* true when ready; the answer is then in this.result */
@@ -305,7 +306,17 @@ class WidthFit {
       return last * bin;
     };
     const lo = walk(-1, 0), hi = walk(1, 0);
-    const mid0 = c.skip ? kp * bin : Math.min(lo, hi) < c.near * 0.35 ? kp * bin + (walk(1, kp) - walk(-1, kp)) / 2 : 0;      // AM: the carrier
+    let mid0 = 0;
+    if (this.kind === 'cw') mid0 = kp * bin;
+    else if (this.kind === 'am') {      // the carrier, if it stands out here, otherwise the strongest one nearby
+      const around = []; let best = 0, kn = 0;
+      for (let k = -lim; k <= lim; k++) { const f = Math.abs(k * bin), v = at(k); if (f <= c.near && Math.abs(k - kp) * bin > 300) around.push(v); if (f <= 7000 && v > best) { best = v; kn = k; } }
+      mid0 = (top > 6 * around.sort((a, b) => a - b)[around.length >> 1] ? kp : kn) * bin;
+    } else if (c.core) {                // FM: where a window as wide as a station holds the most power
+      const w = Math.round(c.core / bin), r = Math.round(c.reach / bin); let best = 0, kb = 0, here = 0;
+      for (let k = -r; k <= r; k++) { let v = 0; for (let j = -w; j <= w; j++) v += at(k + j); if (v > best) { best = v; kb = k; } if (!k) here = v; }
+      if (Math.abs(kb) > 0.25 * r && best > 1.25 * here) mid0 = kb * bin;
+    }
     return { ok: (this.side < 0 ? lo : this.side > 0 ? hi : Math.max(lo, hi)) >= 0, lo: Math.max(0, lo), hi: Math.max(0, hi), mid: mid0, snr: pow2db(top / noise) };
   }
 }

@@ -134,11 +134,7 @@ function onFit(m) {
   const r = AF.req; if (!r || m.id !== r.id) return;
   AF.req = null; clearTimeout(AF.timer); S.dirtyUI = true;
   if (r.f !== S.f || r.mode !== S.mode) return;             // tuned away meanwhile
-  // a band scan stops as soon as the edge of a wide signal is in the filter: go on to the step in the middle of it
-  if (r.scan && S.scan === 1 && isWide()) {
-    const st = scanStep(), n = Math.round((m.mid || 0) / 1000 / st), f = Math.round((Math.round(S.f / st) + n) * st * 1000) / 1000;
-    if (n && Math.abs(n) <= 2 && f >= SCN.lo && f <= SCN.hi) { SCN.step = performance.now(); setFreq(f, { scan: true, force: true }); return; }
-  }
+  if (r.scan && S.scan === 1 && scanJudge(m)) return;
   if (!m.ok) { if (!r.scan) { if (r.tries) autoFilter(false, r.tries); else tftPop('AUTO FILTER', 'geen signaal'); } return; }      // a pause in speech: listen a little longer
   const old = manualPassband(), fit = (v, step, a, b) => clamp(Math.round(v / step) * step, a, b);
   // the filter is symmetrical: take the wider side, unless it is so much wider that it must be a neighbouring signal
@@ -658,17 +654,23 @@ function sPos(dbm) { return clamp((dbm + 107) / 80, 0, 1); }
 /* ===========================================================================
  * SCAN / PRIORITY WATCH / SLEEP TIMER
  * ========================================================================= */
-const SCN = { t: 0, hold: 0, lo: 0, hi: 0, idx: 0, step: 0, prioNext: 0, prioPhase: 0, prioUntil: 0, ret: null, sleepAt: 0, tries: 0, fitted: false };
+const SCN = { t: 0, hold: 0, lo: 0, hi: 0, idx: 0, step: 0, prioNext: 0, prioPhase: 0, prioUntil: 0, ret: null, sleepAt: 0, tries: 0, fitted: false, from: null, go: false };
 function busyNow() { return !S.oor && M.snr > 9 && M.at - SCN.step > 90; }
+function scanStop() { S.scan = 0; toast('Scan gestopt'); }
+/* the SCAN key: start, or leave the signal the scan is on and go to the next one; while it is searching: stop */
+function scanKey() {
+  if (!S.scan) scanToggle();
+  else if (performance.now() < SCN.hold) { if (S.scan === 1) SCN.from = S.f; SCN.go = true; toast('Zoeken naar het volgende signaal …'); }
+  else scanStop();
+}
 function scanToggle() {
-  if (S.scan) { S.scan = 0; toast('Scan gestopt'); return; }
   const b = bandOf(S.f, null); SCN.lo = b ? b.a : S.f - 500; SCN.hi = b ? b.b : S.f + 500;
-  S.scan = 1; SCN.t = 0; SCN.hold = 0; SCN.tries = 0; SCN.fitted = false; Object.assign(S, manualPassband()); pushParams();
-  toast('Bandscan: ' + fmtFreq(SCN.lo) + ' – ' + fmtFreq(SCN.hi) + ' (SCAN = geheugenscan)');
+  S.scan = 1; SCN.t = 0; SCN.hold = 0; SCN.tries = 0; SCN.from = S.f; SCN.go = true; SCN.fitted = false; Object.assign(S, manualPassband()); pushParams();
+  toast('Bandscan: ' + fmtFreq(SCN.lo) + ' – ' + fmtFreq(SCN.hi) + ' (nogmaals SCAN = volgend signaal)');
 }
 function scanMem() {
   if (S.mems.length < 2) { toast('Geheugenscan heeft minstens 2 geheugens nodig'); S.scan = 0; return; }
-  S.scan = 2; SCN.idx = Math.max(0, S.memIdx); toast('Geheugenscan');
+  S.scan = 2; SCN.from = null; SCN.go = false; SCN.hold = 0; SCN.idx = Math.max(0, S.memIdx); toast('Geheugenscan');
 }
 function prioToggle() {
   S.prioOn = !S.prioOn;
@@ -681,7 +683,23 @@ function sleepCycle() {
   SCN.sleepAt = n ? Date.now() + n * 60000 : 0; toast(n ? 'Slaaptimer: ' + n + ' min' : 'Slaaptimer uit'); S.dirtyUI = true;
 }
 function tickSleep() { if (S.sleep && Date.now() > SCN.sleepAt) { S.sleep = 0; if (S.power) audioStop(); toast('Slaaptimer: POWER uit'); if (S.dirtyPar) flushParams(); } }
-function scanStep() { return Math.max(S.ts, 0.01); }
+/* SSB and CW: the automatic tuning step is much smaller than a signal, so search with larger ones */
+function scanStep() { return S.tsAuto ? { usb: 1, lsb: 1, cw: 0.2, cwr: 0.2 }[S.mode] || S.ts : Math.max(S.ts, 0.01); }
+/* kHz around the signal just left (SCN.from) in which the scan can still hear it */
+const SCAN_ZONE = { wfm: 200, fm: 15, dv: 15, am: 10, usb: 5, lsb: 5, cw: 0.6, cwr: 0.6 };
+function nearOld() { return SCN.from != null && Math.abs(S.f - SCN.from) <= SCAN_ZONE[S.mode]; }
+/* a band scan has measured the signal it stopped on; true = this is not the place to stay */
+function scanJudge(m) {
+  const mid = (m.mid || 0) / 1000;
+  if (isWide() || isCW()) {      // it stops as soon as the edge of a signal is in the filter: go to the middle of it
+    const st = isCW() ? 0.01 : S.mode === 'am' ? 0.5 : scanStep(), n = isCW() && Math.abs(mid) < 0.03 ? 0 : Math.abs(mid) > 0.3 * st ? Math.round(mid / st) || Math.sign(mid) : 0, f = Math.round((Math.round(S.f / st) + n) * st * 1000) / 1000;
+    if (n < 0 && nearOld()) { SCN.from = S.f; SCN.go = true; return true; }      // still a signal we have left behind
+    if (n && f >= SCN.lo && f <= SCN.hi && SCN.tries < 3) { SCN.step = performance.now(); setFreq(f, { scan: true, force: true }); return true; }
+    if (n) m.ok = false;                                       // beside a signal, but its middle cannot be reached
+  }
+  if (m.ok || (!nearOld() && SCN.tries < 3)) return false;
+  SCN.from = S.f; SCN.go = true; return true;                 // nothing to receive here
+}
 function tickScan(ts) {
   const busy = busyNow();
   if (S.prioOn && S.prio) {
@@ -695,12 +713,15 @@ function tickScan(ts) {
     if (SCN.prioPhase) return;
   }
   if (!S.scan) return;
-  if (busy) {      // stopped on a signal: fit the filter to it (a fading signal gets a few tries)
+  if (SCN.from != null && !nearOld()) SCN.from = null;
+  if (busy && !SCN.go && !(nearOld() && !isWide())) {      // stopped on a signal: fit the filter to it (a fading signal gets a few tries)
     SCN.hold = ts + 3500;
     if (!SCN.fitted && !AF.req && SCN.tries < 3) { SCN.tries++; autoFilter(true); }
     return;
   }
-  if (ts < SCN.hold || ts - SCN.t < 140) return;
+  if ((!SCN.go && ts < SCN.hold) || ts - SCN.t < 140) return;
+  if (!SCN.go && M.at - SCN.step <= 90 && ts - SCN.t < 1500) return;      // no reading of this frequency yet: the dongle is still tuning
+  SCN.go = false; SCN.hold = 0;
   SCN.t = ts; SCN.step = performance.now(); SCN.tries = 0;
   // search on with the width from before this signal, unless the user has changed it here
   if (SCN.fitted) { SCN.fitted = false; Object.assign(S, manualPassband()); }
@@ -804,7 +825,7 @@ function onKey(e) {
     case 'v': dialTurn('dialA', -1); break; case 'V': dialTurn('dialA', 1); break;
     case 'q': dialTurn('dialB', -1); break; case 'Q': dialTurn('dialB', 1); break;
     case 't': vfoToggle(); break;
-    case 's': pressKey('scan'); break; case 'h': S.hold = !S.hold; break;
+    case 's': pressKey('scan'); break; case 'S': pressKey('scanmem'); break; case 'h': S.hold = !S.hold; break;
     case 'p': pressKey('power'); break;
     case 'M': pressKey('menu'); break; case 'F': pressKey('func'); break; case 'x': pressKey('mscope'); break; case 'Backspace': pressKey('exit'); break;
     case 'n': S.nr = !S.nr; pushParams(); tftPop('NR', S.nr ? 'AAN' : 'UIT'); break;

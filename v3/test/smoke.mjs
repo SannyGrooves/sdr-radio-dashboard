@@ -194,6 +194,20 @@ await run('rtl', async p => {      // automatic filter width: from the menu and 
   await p.evaluate(() => { window.busyNow = () => false; }); await p.waitForFunction(() => S.f !== 100000, null, { timeout: 6000 });
   const n = await p.evaluate(() => S.hi); check('SCAN searches on with the width from before', n === 90000, n);
 });
+await run('rtl', async p => {      // every press of SCAN goes to the next signal
+  await p.waitForTimeout(1500); await p.evaluate(() => { setMode('wfm'); setFreq(99500, { force: true }); }); await p.waitForTimeout(500);
+  const next = async () => { await p.click('#k_scan'); await p.waitForFunction(() => SCN.fitted && !SCN.go, null, { timeout: 12000 }); await p.waitForTimeout(300); return p.evaluate(() => [S.f, S.hi]); };
+  const a = await next(), b = await next();
+  check('SCAN again goes to the next signal and fits the filter', a[0] === 100000 && b[0] === 100300 && a[1] > b[1] && b[1] >= 60000, { a, b });
+  await p.click('#k_scan'); await p.waitForTimeout(3000); const s1 = await p.evaluate(() => [S.scan, S.f > 100300]);
+  await p.click('#k_scan'); const s2 = await p.evaluate(() => S.scan);
+  check('SCAN while searching stops', s1[0] === 1 && s1[1] && s2 === 0, { s1, s2 });
+  await p.evaluate(() => setFreq(99900, { force: true })); await next(); await p.click('#k_exit'); const e = await p.evaluate(() => [S.scan, S.f]);
+  check('EXIT stops the scan on the signal', e[0] === 0 && e[1] === 100000, e);
+  await p.evaluate(() => { S.mems = [100000, 100300].map(f => Object.assign(snapshot(), { f })); });
+  await p.hover('#k_scan'); await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up(); const m = await p.evaluate(() => S.scan);
+  check('holding SCAN starts the memory scan', m === 2, m);
+});
 await run('rtl', async p => {      // connected while the frequency was outside the tuner range
   await p.evaluate(() => { useSim(); setFreq(7100, { force: true }); }); await p.waitForTimeout(600);
   await p.evaluate(() => cardOpen()); await p.click('#ccRtl'); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await p.waitForTimeout(500);

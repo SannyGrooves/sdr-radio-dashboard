@@ -73,7 +73,7 @@ function initMobile() {
   });
   $('#mMute').addEventListener('click', () => { S.mute = !S.mute; pushParams(); });
   $('#mVol').addEventListener('input', e => { S.vol = +e.target.value; if (S.mute) S.mute = false; pushParams(); });
-  $$('#mkeys [data-key]').forEach(b => b.addEventListener('click', () => pressKey(b.dataset.key)));
+  $$('#mkeys [data-key]').forEach(b => { if (LONG_KEYS[b.dataset.key]) bindLong(b, b.dataset.key); else b.addEventListener('click', () => pressKey(b.dataset.key)); });
   window.addEventListener('orientationchange', () => setTimeout(fitRig, 250));
   window.addEventListener('resize', () => { clearTimeout(initMobile.t); initMobile.t = setTimeout(fitRig, 60); });
   applyUiMode();
