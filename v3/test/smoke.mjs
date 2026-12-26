@@ -17,6 +17,12 @@ check('server refuses hidden files', (await fetch(new URL('.run/x', base))).stat
 
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--autoplay-policy=no-user-gesture-required'] });
 const state = () => ({ src: SRC.kind, mode: RTL.mode, audio: A.kind, ctx: A.ctx && A.ctx.state, rate: RTL.rate, meas: Math.round(M.rateMeas), snr: Math.round(M.snr), under: M.under, fill: +M.fill.toFixed(2), dropped: M.rtlStats && M.rtlStats.dropped });
+/* one reading can fall in a short dip of the sound buffer on a busy test machine: allow 10 s to be healthy for 1 s on end */
+async function healthy(p) {
+  let s, ok = 0;
+  for (let i = 0; i < 50 && ok < 5; i++) { if (i) await p.waitForTimeout(200); s = await p.evaluate(state); ok = s.snr > 10 && s.fill > 0.05 ? ok + 1 : 0; }
+  return { ...s, steady: ok >= 5 };
+}
 async function run(mock, fn) {
   const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage(), errs = [];
   page.on('pageerror', e => errs.push(e.message));
@@ -158,8 +164,8 @@ await run('rtl', async p => {
   await p.waitForTimeout(2500);
   await p.evaluate(() => DSP.w.terminate()); await p.waitForTimeout(2600);
   const during = await p.evaluate(() => soundProblem()?.id);
-  await p.waitForTimeout(6500); const s = await p.evaluate(state), id = await p.evaluate(() => soundProblem()?.id || 'ok');
-  check('restarts signal processing that stopped, sound comes back', during === 'dsp' && id === 'ok' && s.src === 'rtl' && s.snr > 10 && s.fill > 0.05 && s.rate === 2048000, { during, id, ...s });
+  await p.waitForTimeout(6500); const s = await healthy(p), id = await p.evaluate(() => soundProblem()?.id || 'ok');
+  check('restarts signal processing that stopped, sound comes back', during === 'dsp' && id === 'ok' && s.src === 'rtl' && s.snr > 10 && s.steady && s.rate === 2048000, { during, id, ...s });
   await p.evaluate(() => { setMode('am'); }); await p.waitForTimeout(600); const m = await p.evaluate(() => soundProblem()?.id);
   await p.evaluate(() => soundFix('mode')); await p.waitForTimeout(600);
   check('points out AM on the FM broadcast band', m === 'mode' && await p.evaluate(() => S.mode === 'wfm' && !soundProblem()), m);
@@ -247,7 +253,7 @@ await run('rtl', async p => {      // connected while the frequency was outside 
   const page = await (await browser.newContext()).newPage(); let n = 0;
   await page.route('**/dsp-worker.js', r => ++n <= 2 ? r.abort() : r.continue());
   await page.goto(url + '?mock=rtl'); await page.click('#ccRtl'); await page.waitForFunction(() => SRC === RTL, null, { timeout: 20000 }); await page.waitForTimeout(8000);
-  const s = await page.evaluate(state); check('recovers when signal processing could not start', s.snr > 10 && s.fill > 0.05, { ...s, loads: n }); await page.context().close();
+  const s = await healthy(page); check('recovers when signal processing could not start', s.steady, { ...s, loads: n }); await page.context().close();
 }
 await browser.close();
 process.exit(failed ? 1 : 0);
