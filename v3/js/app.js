@@ -825,7 +825,7 @@ function frame(ts) {
 function onKey(e) {
   const tg = e.target; if (tg && (tg.tagName === 'INPUT' && !/checkbox|radio|range|button/.test(tg.type) || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT')) return;
   if ($('#freqDlg').open || $('#helpDlg').open || $('#srcDlg').open) return;
-  if (e.key === 'Escape') { if (MENU.open) menuClose(); else T.pop = null; return; }
+  if (e.key === 'Escape') { if (!$('#sndDlg').open) pressKey('exit'); return; }      // Esc in the sound check only closes that
   if (!S.keys || e.metaKey || (e.ctrlKey && e.key.length > 1 && !/Arrow/.test(e.key))) return;
   if (S.plock && e.key !== 'p') { toast('Paneel vergrendeld (P.LOCK)'); return; }
   const mult = e.shiftKey ? 10 : e.ctrlKey ? 100 : e.altKey ? 1000 : 1, k = e.key;
