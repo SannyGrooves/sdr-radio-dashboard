@@ -73,15 +73,15 @@ const DEF = {
   ui: 'auto', region: 'scherm', wide: true
 };
 const S = JSON.parse(JSON.stringify(DEF));
-Object.assign(S, { power: false, dirtyUI: true, dirtyPar: true, clearWf: false, hold: false, oor: false, scan: 0, memSave: true, sleep: 0, plock: false, prioOn: false, prio: null, rtlBias: false });
+Object.assign(S, { power: false, dirtyUI: true, dirtyPar: true, clearWf: false, hold: false, oor: false, scan: 0, scans: [], memSave: true, sleep: 0, plock: false, prioOn: false, prio: null, rtlBias: false });
 const SAVE_KEYS = Object.keys(DEF).filter(k => k !== 'mute');      // a mute ends with the page: kept, it left the console silent after every reload
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY); if (!raw) return;
     const o = JSON.parse(raw);
     for (const k of SAVE_KEYS) if (o[k] !== undefined) S[k] = o[k];
-    S.mems = memClean(S.mems);
-    if (!(S.memIdx < S.mems.length)) S.memIdx = S.mems.length - 1;
+    const all = memClean(S.mems), at = all[S.memIdx]; memSplit(all);
+    S.memIdx = at ? S.mems.indexOf(at) : S.mems.length - 1; if (S.memIdx < 0) S.memMode = false;
     if (!S.mems.length) S.memMode = false;
   } catch (e) { /* storage unavailable */ }
 }
@@ -91,9 +91,9 @@ function saveNow() {
   try {
     const o = {}; let kept = [];
     try { kept = memClean(JSON.parse(localStorage.getItem(STORE_KEY)).mems); } catch (e) { /* nothing stored yet, or damaged */ }
-    if (S.memSave) S.mems = memMerge(S.mems, kept);      // another tab may have stored stations meanwhile
+    if (S.memSave) memSplit(memMerge(memAll(), kept));      // another tab may have stored stations meanwhile
     for (const k of SAVE_KEYS) o[k] = S[k];
-    if (!S.memSave) o.mems = kept;
+    o.mems = S.memSave ? memAll() : kept;
     localStorage.setItem(STORE_KEY, JSON.stringify(o)); return true;
   } catch (e) { return false; }
 }
@@ -697,7 +697,10 @@ function tvView() {
  * MENU 'Zenders bewaren' = SAVE LOCAL (on at every start): stored in the browser and, through the local server, in
  * .run/stations.json. The browser's copy belongs to one address; the file also survives another port or browser.
  * Stations are only ever added, so copies are joined and never replaced by a shorter list. */
-const memKey = m => [m.f, m.mode, m.dv, m.fil, m.lo, m.hi, m.cwW, m.shift].join();
+const memKey = m => [m.f, m.mode, m.dv, m.fil, m.lo, m.hi, m.cwW, m.shift, m.auto ? 1 : 0].join();
+/* one stored list with two kinds: the memories (S.mems) and, marked with auto, the 'scanned signals' of the autoscan (S.scans) */
+function memAll() { return S.mems.concat(S.scans); }
+function memSplit(all) { const n = S.scans.length; S.mems = all.filter(m => !m.auto); S.scans = all.filter(m => m.auto); if (S.scans.length !== n) scansChanged(); }
 function memClean(list) { return Array.isArray(list) ? list.filter(m => m && Number.isFinite(m.f) && MODE_NAME[m.mode] && Number.isFinite(m.lo) && Number.isFinite(m.hi)) : []; }
 function memMerge(a, b) { const have = new Set(a.map(memKey)); return a.concat(b.filter(m => !have.has(memKey(m)))); }
 let memSyncing = null, memAgain = false;
@@ -706,11 +709,11 @@ async function memSyncOnce() {
   try {
     const r = await fetch('stations', { cache: 'no-store' }), got = r.ok ? await r.json() : null;
     if (!Array.isArray(got) || !S.memSave) return false;
-    const file = memClean(got), n = S.mems.length;
-    S.mems = memMerge(S.mems, file);
-    if (S.mems.length > n) { S.dirtyUI = true; saveNow(); }
-    if (S.mems.length === file.length) return true;
-    return (await fetch('stations', { method: 'POST', headers: { 'X-SDR-Stations': '1' }, body: JSON.stringify(S.mems) })).ok;
+    const file = memClean(got), n = memAll().length, all = memMerge(memAll(), file);
+    memSplit(all);
+    if (all.length > n) { S.dirtyUI = true; saveNow(); }
+    if (all.length === file.length) return true;
+    return (await fetch('stations', { method: 'POST', headers: { 'X-SDR-Stations': '1' }, body: JSON.stringify(all) })).ok;
   } catch (e) { return false; }
 }
 function memSync() {      // one at a time; a station stored meanwhile goes in the next round

@@ -21,7 +21,7 @@
     <button class="pill" id="audioPill" type="button" title="Geluid aanzetten of controleren">geluid uit</button>
     <button class="btn" id="srcBtn" type="button" title="RTL-SDR verbinden of simulatie kiezen"><span class="lg">Signaalbron</span><span class="sh">Bron</span></button>
     <a class="btn" href="handleiding.html" title="Nederlandse handleiding"><span class="lg">Handleiding</span><span class="sh">Hulp</span></a>
-    <button class="btn" id="autoBtn" type="button" aria-pressed="false" title="Zoekt zo lang je wilt door en bewaart elke gevonden zender automatisch in het geheugen (sneltoets A)">Autoscan</button>
+    <button class="btn" id="autoBtn" type="button" aria-pressed="false" title="Zoekt zo lang je wilt door en bewaart elke gevonden zender automatisch in de groep scanned signals (sneltoets A)">Autoscan</button>
     <button class="btn" id="uiBtn" type="button" title="Wissel tussen de compacte aanraak-indeling en het volledige paneel">Compact</button>
     <button class="btn" id="sndBtn" type="button" title="Geen geluid? Zoek uit waar het stopt"><span class="lg">Geluidscontrole</span><span class="sh">Geluid</span></button>
     <button class="btn" id="helpBtn" type="button" title="Sneltoetsen"><span class="lg">Sneltoetsen</span><span class="sh">Toetsen</span></button>
@@ -31,7 +31,7 @@
 <!-- over the page, not in it: a bar that appears must not move the screen under the mouse -->
 <div id="bars">
 <div id="autoBar" hidden><span id="autoMsg"></span>
-  <button class="btn sm primary" id="autoStop" type="button">Stoppen</button><button class="btn sm" id="autoAll" type="button">Alle banden</button><button class="btn sm primary" id="autoPlay" type="button" hidden>Beluister de eerste</button><button class="btn sm" id="autoX" type="button" hidden>Sluiten</button></div>
+  <button class="btn sm primary" id="autoStop" type="button">Stoppen</button><button class="btn sm" id="autoAll" type="button">Alle banden</button><button class="btn sm primary" id="autoShow" type="button" hidden>Bekijk scanned signals</button><button class="btn sm" id="autoX" type="button" hidden>Sluiten</button></div>
 
 <div id="lostBar" hidden role="alert"><span id="lostMsg">RTL-SDR losgekoppeld — simulatie actief</span>
   <button class="btn sm primary" id="lostRe" type="button">Opnieuw verbinden</button><button class="btn sm" id="lostX" type="button">Sluiten</button></div>
@@ -71,7 +71,7 @@
     <button class="mb" type="button" data-key="menu">MENU</button><button class="mb" type="button" data-key="quick">QUICK</button>
     <button class="mb" type="button" data-key="func">FUNCTION</button><button class="mb" type="button" data-key="mscope">M.SCOPE</button>
     <button class="mb" type="button" data-key="scan">SCAN</button><button class="mb" type="button" data-key="exit">EXIT</button>
-    <button class="mb" id="mAuto" type="button" aria-pressed="false">AUTOSCAN &rarr; GEHEUGEN</button>
+    <button class="mb" id="mAuto" type="button" aria-pressed="false">AUTOSCAN</button>
   </div>
 
   <section class="card" id="widePanel">
@@ -104,7 +104,7 @@
     </div>
     <div class="row" id="pbBar">
       <input id="pbQ" type="text" placeholder="Zoek op naam, frequentie, land, taal …" aria-label="Zoeken in de presets" autocomplete="off" spellcheck="false">
-      <select id="pbSrc" aria-label="Herkomst" hidden><option value="">alle presets</option></select>
+      <select id="pbSrc" aria-label="Herkomst"><option value="">alle presets</option></select>
       <select id="pbBand" aria-label="Band"></select>
       <select id="pbLang" aria-label="Taal" hidden></select>
       <select id="pbCty" aria-label="Land" hidden></select>
@@ -170,7 +170,7 @@
     <tr><td><kbd>p</kbd> &middot; <kbd>s</kbd> &middot; <kbd>t</kbd></td><td>POWER &middot; SCAN &middot; VFO A/B</td></tr>
     <tr><td><kbd>M</kbd> &middot; <kbd>F</kbd> &middot; <kbd>Esc</kbd> / <kbd>Backspace</kbd></td><td>MENU &middot; FUNCTION &middot; sluiten (EXIT)</td></tr>
     <tr><td><kbd>W</kbd> &middot; <kbd>R</kbd> &middot; <kbd>L</kbd> &middot; <kbd>e</kbd></td><td>MW (opslaan) &middot; V/M &middot; LOCK &middot; SPEECH</td></tr>
-    <tr><td><kbd>A</kbd></td><td>autoscan: zoekt door en bewaart gevonden zenders in het geheugen; nogmaals = stoppen</td></tr>
+    <tr><td><kbd>A</kbd></td><td>autoscan: zoekt door en bewaart gevonden zenders in scanned signals; nogmaals = stoppen</td></tr>
     <tr><td>in MENU</td><td><kbd>&uarr;</kbd> <kbd>&darr;</kbd> kiezen, <kbd>&larr;</kbd> <kbd>&rarr;</kbd> waarde (of de hoofdknop)</td></tr>
   </table>
   <p class="hint">Sneltoetsen uitzetten: MENU &rsaquo; OVERIG &rsaquo; Sneltoetsen. Volledige uitleg in de <a href="handleiding.html">handleiding</a>.</p>

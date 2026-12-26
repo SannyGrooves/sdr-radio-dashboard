@@ -285,6 +285,7 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 4. **MW** stores the current station. MENU › GEHEUGEN › *Zenders bewaren* is on **SAVE LOCAL** at every start: stored
    stations are kept automatically and are still there after the server stops. **V/M** recalls them.
    **Autoscan** (button at the top, or `A`) keeps scanning for hours and stores every station it finds, each one once,
+   in the group *scanned signals* (under the presets and in the preset browser, apart from the memories),
    until you press **Stoppen**. *Alle banden* in the bar at the bottom takes all bands the tuner receives instead of
    only the current one. It needs the dongle; stations of the simulation are never stored by it.
    Stations it found are green in the waterfall, presets are white.
