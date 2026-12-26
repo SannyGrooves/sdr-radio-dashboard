@@ -43,7 +43,44 @@ small local web server described below, not by double-clicking `index.html`.
 
 ## macOS (Catalina 10.15, Big Sur, Monterey, Ventura, Sonoma, Sequoia, Tahoe)
 
-### Option A – command-line installer (recommended)
+### Option A – one command in Terminal (recommended)
+
+Open **Terminal** (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type `Terminal`, press Enter), paste this line and press Enter:
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/v3/get-mac.sh)"
+```
+
+It asks for your Mac password (nothing is shown while you type), clones this repo, installs the console, opens it in
+Chrome or Edge, and then **stays open with a menu**:
+
+```
+=== IC-R8600 SDR console: running at http://localhost:8765/index.html ===
+  1) Open the console (starts it if needed)
+  2) Stop
+  3) Restart
+  4) Status
+  5) Doctor: check macOS, browser and RTL-SDR dongle
+  6) Fix permissions
+  7) Show the log
+  8) Event log on/off (now off)
+  9) Update to the latest version
+  u) Uninstall
+  q) Quit this menu (a running console keeps running)
+```
+
+- **Menu again later:** type `sdr-console` in any Terminal window. All commands are listed under Option B.
+- **Update:** choose `9`, or run `sdr-console update`. The installed copy does not update by itself.
+- **What runs as administrator:** only putting the command in `/usr/local/bin` and repairing files left by an earlier
+  `sudo` install. The console and the browser run as your normal user; as administrator, Chrome would not use your own
+  profile and you could not update the files later.
+- **No git on your Mac?** Then it downloads the same files as an archive instead of cloning; you don't have to install anything.
+- **No administrator account?** Leave out `sudo` and press Enter three times at the password question. Everything works, but open a new
+  Terminal window before you type `sdr-console`.
+
+You can read the script first: [`v3/get-mac.sh`](v3/get-mac.sh).
+
+### Option B – installer from a downloaded copy
 
 Download the repo (**Code › Download ZIP**, then unzip) or clone it, open **Terminal** and run:
 
@@ -53,7 +90,7 @@ bash install-mac.sh
 ```
 
 Starting it with `bash` means it works even if the download lost the execute bits, and Gatekeeper
-does not get in the way. The installer:
+does not get in the way. This installer (Option A runs it too):
 
 1. checks macOS and the package, and refuses to run with `sudo` (that causes permission problems later);
 2. copies the console to `~/Applications/SDR-Console` (an older install there is replaced);
@@ -65,13 +102,14 @@ does not get in the way. The installer:
 5. starts a local web server on **127.0.0.1** only (first free port from 8765) and opens the console in
    Chrome or Edge.
 
-No administrator rights are needed and nothing is downloaded. Options: `--dir PATH`, `--port N`,
+Run this way, no administrator rights are needed and nothing is downloaded. Options: `--dir PATH`, `--port N`,
 `--no-start`, `--no-browser`, `--no-path`, `--yes`, `--uninstall` (`bash install-mac.sh --help`).
 
 Afterwards, in a new Terminal window:
 
 | Command | What it does |
 |---|---|
+| `sdr-console` | menu with all options below; the window stays open |
 | `sdr-console start` | start the server in the background and open Chrome/Edge |
 | `sdr-console stop` / `restart` | stop / restart the server |
 | `sdr-console status` | is it running, on which URL, with which backend |
@@ -81,6 +119,7 @@ Afterwards, in a new Terminal window:
 | `sdr-console start log` | start with the **event log** on (see [Event log](#event-log)); also works while the console is running |
 | `sdr-console log` | show the end of the event log and the server log |
 | `sdr-console log stop` / `log clear` | switch the event log off / empty it |
+| `sdr-console update` | download and install the latest version |
 | `sdr-console uninstall` | remove the install folder, the command and the PATH lines |
 
 **Which web server?** The console needs a small local web server. Every macOS from Catalina to Tahoe
@@ -88,7 +127,7 @@ ships Perl, so the console brings its own tiny server (`v3/tools/sdr-server.pl`,
 MIME types for JavaScript modules and the AudioWorklet). If Perl is missing it uses `python3` (Command Line
 Tools or Homebrew) or the built-in Ruby. Force one with `SDR_SERVER=python sdr-console start`.
 
-### Option B – double-click, without installing
+### Option C – double-click, without installing
 
 Open the `v3` folder and double-click **`start-mac.command`**. It repairs the permissions in that folder,
 starts the same local server and opens Chrome or Edge. Close the Terminal window (or press
@@ -102,7 +141,7 @@ If macOS blocks the file the first time (downloaded from the internet):
 | Sequoia, Tahoe | click **Done**, then **System Settings › Privacy & Security**, scroll down, **Open Anyway** |
 | any version | Terminal: type `bash ` (with a space), drag `start-mac.command` into the window, press Enter |
 
-### Option C – by hand
+### Option D – by hand
 
 ```bash
 cd sdr-radio-dashboard-main          # the folder that contains v3
@@ -250,6 +289,6 @@ itself. It contains your browser version and the frequencies you tuned to; on ma
 ### Nederlands (kort)
 
 Webconsole in de stijl van de Icom IC-R8600: echte ontvangst met een RTL-SDR-dongle via WebUSB in
-Chrome/Edge, of een simulatie zonder dongle. Mac: dubbelklik `v3/start-mac.command`. Windows:
+Chrome/Edge, of een simulatie zonder dongle. Mac: plak de regel onder [macOS, Option A](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) in Terminal, of dubbelklik `v3/start-mac.command`. Windows:
 dubbelklik `v3/start-windows.bat`. Linux: `sh v3/start-linux.sh`. Driverstappen (Zadig, Linux, macOS, Android) en alle bediening
 staan in [`v3/handleiding.html`](v3/handleiding.html).

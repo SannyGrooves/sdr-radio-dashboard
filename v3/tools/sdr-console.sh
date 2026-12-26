@@ -9,6 +9,7 @@
 #    or:  bash tools/sdr-console.sh <command> [options]
 #
 # Commands:
+#   menu      choose from a menu; the window stays open (also: sdr-console without a command)
 #   start     start the server in the background and open Chrome/Edge
 #   run       start in the foreground (Ctrl+C or closing the window stops it)
 #   stop      stop the server            restart   stop + start
@@ -20,6 +21,7 @@
 #   log stop  switch the event log off (the file is kept)      log clear   empty the event log
 #   doctor    check macOS, browsers, server backends, permissions and the RTL-SDR dongle
 #   fix       repair permissions: execute bits, quarantine flags, ownership, line endings
+#   update    download and install the latest version (installed copy only)
 #   uninstall remove an installed copy (see install-mac.sh --uninstall)
 # Options:
 #   --port N      use this port (default: first free port from 8765)
@@ -401,10 +403,64 @@ do_log() {   # "" | start | stop | clear
   return 0
 }
 
-usage() { sed -n '2,32p' "$SELF" | sed 's/^# \{0,1\}//'; }
+do_update() {
+  [ -f "$APP_DIR/.sdr-console-install" ] || die "this copy is not installed. Update the folder you downloaded, or install it with install-mac.sh."
+  [ -f "$APP_DIR/get-mac.sh" ] || die "get-mac.sh not found in $APP_DIR"
+  local opt=""; [ "$NO_BROWSER" = 1 ] && opt="--no-browser"
+  exec /bin/bash "$APP_DIR/get-mac.sh" --update --dir "$APP_DIR" ${WANT_PORT:+--port "$WANT_PORT"} $opt
+}
+
+do_menu() {   # every choice runs as its own process, so an error or Ctrl+C there returns to the menu
+  local me="$TOOLS_DIR/sdr-console.sh" choice cmd state log rc
+  cd "$HOME" 2>/dev/null || cd /              # an update replaces the install folder
+  local asking=0
+  trap '[ $asking = 1 ] && printf "\n(q = quit) Choose: "' INT     # bash goes on reading after Ctrl+C
+  while :; do
+    if server_running; then state="running at $(current_url)"; else state="stopped"; fi
+    if log_on; then log="on"; else log="off"; fi
+    printf '\n%s\n' "=== IC-R8600 SDR console: $state ==="
+    cat <<MENU
+  1) Open the console (starts it if needed)
+  2) Stop
+  3) Restart
+  4) Status
+  5) Doctor: check macOS, browser and RTL-SDR dongle
+  6) Fix permissions
+  7) Show the log
+  8) Event log on/off (now $log)
+  9) Update to the latest version
+  u) Uninstall
+  q) Quit this menu (a running console keeps running)
+MENU
+    choice=""; asking=1
+    read -r -p "Choose: " choice; rc=$?; asking=0
+    [ $rc -gt 128 ] && { echo; continue; }     # Ctrl+C
+    [ $rc -ne 0 ] && { echo; return 0; }       # end of input
+    case "$choice" in
+      1) cmd="open" ;;    2) cmd="stop" ;;    3) cmd="restart" ;;
+      4) cmd="status" ;;  5) cmd="doctor" ;;  6) cmd="fix" ;;
+      7) cmd="log" ;;     8) if log_on; then cmd="log stop"; else cmd="start log"; fi ;;
+      9) cmd="update" ;;  u|U) cmd="uninstall" ;;
+      q|Q) return 0 ;;
+      "") continue ;;
+      *) echo "Unknown choice: $choice"; continue ;;
+    esac
+    echo
+    /bin/bash "$me" $cmd
+    [ -f "$me" ] || return 0                  # uninstalled
+    [ "$cmd" = update ] && exec /bin/bash "$me" menu
+    read -r -p "Press Enter for the menu. " choice || echo
+  done
+}
+
+usage() { sed -n '2,34p' "$SELF" | sed 's/^# \{0,1\}//'; }
 
 # ---------------------------------------------------------------- main
-CMD="${1:-help}"; [ $# -gt 0 ] && shift
+if [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ "${SDR_ALLOW_ROOT:-0}" != 1 ]; then
+  exec sudo -u "$SUDO_USER" -H /bin/bash "$TOOLS_DIR/sdr-console.sh" "$@"     # 'sudo sdr-console': root would leave files you cannot update
+fi
+if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ]; then CMD="menu"; else CMD="${1:-help}"; fi
+[ $# -gt 0 ] && shift
 SUB=""
 case "$CMD ${1:-}" in "start log"|"run log"|"restart log"|"log start"|"log stop"|"log clear") SUB="$1"; shift ;; esac
 while [ $# -gt 0 ]; do
@@ -430,6 +486,8 @@ case "$CMD" in
   open)      if server_running; then NO_BROWSER=0; open_browser "$(current_url)"; else do_start bg; fi ;;
   log)       do_log "$SUB" ;;
   doctor)    do_doctor ;;
+  menu)      do_menu ;;
+  update)    do_update ;;
   fix)       fix_permissions "$APP_DIR"; say "Permissions checked in $APP_DIR." ;;
   uninstall) [ -f "$APP_DIR/install-mac.sh" ] || die "install-mac.sh not found in $APP_DIR"
              exec /bin/bash "$APP_DIR/install-mac.sh" --uninstall --dir "$APP_DIR" $( [ "$ASSUME_YES" = 1 ] && echo --yes ) ;;
