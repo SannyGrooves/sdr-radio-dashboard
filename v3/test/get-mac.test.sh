@@ -21,7 +21,7 @@ export SDR_REPO="file://$REPO"
 mkdir -p "$APP" && touch "$APP/.sdr-console-install" "$APP/old.js" && sudo chown -R root "$APP" || fail "prepare"
 
 cat > "$REPO/menu.exp" <<'EXP'
-set timeout 40
+set timeout 60
 proc want {text} {
   expect -ex $text {} timeout { puts "
 TIMEOUT: $text"; catch {close}; exit 1 } eof { puts "

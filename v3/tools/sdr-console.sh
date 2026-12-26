@@ -164,13 +164,28 @@ server_running() {
 current_url() { echo "http://localhost:$(cat "$PORT_FILE" 2>/dev/null || echo "$DEFAULT_PORT")/index.html"; }
 
 # ---------------------------------------------------------------- browser
+open_in_app() {   # app url -> 0 = opened, 2 = still busy after 8 s, else failed
+  # 'open' waits until the app answers; a Chrome that hangs or shows a first-run window would block the menu forever
+  local pid i=0
+  open -a "$1" "$2" >/dev/null 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    [ $i -lt 40 ] || return 2
+    sleep 0.2; i=$((i + 1))
+  done
+  wait "$pid" || return 1
+}
 open_browser() {
   local url="$1" app
   [ "$NO_BROWSER" = 1 ] && return 0
   if ! is_mac; then say "Open $url in Chrome or Edge."; return 0; fi
   for app in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium" "Google Chrome Canary" "Vivaldi" "Opera"; do
     if open -Ra "$app" >/dev/null 2>&1; then
-      open -a "$app" "$url" >/dev/null 2>&1 && { say "Opened in $app."; return 0; }
+      open_in_app "$app" "$url"
+      case $? in
+        0) say "Opened in $app."; return 0 ;;
+        2) say "$app is starting slowly. If no window appears, open $url in it yourself."; return 0 ;;
+      esac
     fi
   done
   open "$url" >/dev/null 2>&1
