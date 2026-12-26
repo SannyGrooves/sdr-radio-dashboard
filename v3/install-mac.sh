@@ -269,3 +269,8 @@ fi
 say "Double-click:   $DEST/start-mac.command"
 say "Browser:        Chrome or Edge (Safari/Firefox: simulation only, no WebUSB)"
 say "RTL-SDR:        no driver needed; on Apple silicon answer 'Allow' when macOS asks to connect the accessory"
+
+# the command window; get-mac.sh (its temporary folder is sdr-install.*) opens it itself
+case "$SRC_DIR" in */sdr-install.*) exit 0 ;; esac
+if [ "$DO_START" = 1 ] && [ -t 0 ] && [ -t 1 ]; then exec /bin/bash "$DEST/tools/sdr-console.sh" menu; fi
+exit 0

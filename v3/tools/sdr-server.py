@@ -7,10 +7,11 @@ Use this instead of "python -m http.server":
  - the browser checks for new files on every load, so an update never runs mixed with old scripts;
  - reachable from this computer only (127.0.0.1); hidden files and folder listings are refused.
 
-  python sdr-server.py [log | nolog] [--port N] [--open] [--root FOLDER] [--quiet]
+  python sdr-server.py [log | nolog] [--port N] [--open] [--root FOLDER] [--quiet] [--log-file FILE]
 Without --port the first free port from 8765 is used. --open starts Chrome, Edge or Chromium.
 'log' switches the event log on: the page then writes what happens to .run/console.log (for finding problems).
 It stays on for the next starts, until 'nolog'. Works on a console that is already running too.
+While it runs, .run/server.json holds the port, so that sdr-console.ps1 (Windows) can find and stop it.
 Needs Python 3.7 or newer, standard library only.
 """
 import argparse
@@ -90,6 +91,31 @@ class Stations:
             os.replace(self.file + '.tmp', self.file)      # never half a file
 
 
+class StateFile:
+    """.run/server.json: where the server of this folder runs, for sdr-console.ps1"""
+
+    def __init__(self, root):
+        self.file = os.path.join(root, '.run', 'server.json')
+
+    def write(self, port, app_id, pid):      # pid 0: a server that another process started
+        try:
+            os.makedirs(os.path.dirname(self.file), exist_ok=True)
+            with open(self.file + '.tmp', 'w') as f:
+                json.dump({'port': port, 'id': app_id, 'pid': pid}, f)
+            os.replace(self.file + '.tmp', self.file)
+        except OSError as e:
+            print('Cannot write %s: %s' % (self.file, e.strerror))
+
+    def remove(self):
+        try:
+            with open(self.file) as f:
+                ours = json.load(f).get('pid') == os.getpid()
+            if ours:
+                os.remove(self.file)
+        except (OSError, ValueError):
+            pass
+
+
 class Handler(SimpleHTTPRequestHandler):
     app_id = ''
     log = None
@@ -144,6 +170,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         length = self.headers.get('Content-Length', '')
+        if self.path == '/stop' and self.headers.get('X-SDR-Stop'):      # like the headers below: other web sites cannot send it
+            self.reply(b'stopping\n', 'text/plain; charset=utf-8')
+            threading.Thread(target=self.server.shutdown).start()
+            return
         if not self.is_log() and not self.is_stations():
             self.refuse(405, length)
         elif not self.headers.get('X-SDR-Log' if self.is_log() else 'X-SDR-Stations'):      # keeps other web sites out: a browser refuses to send it to another origin
@@ -243,7 +273,11 @@ def main():
     ap.add_argument('--open', action='store_true')
     ap.add_argument('--no-open', action='store_true', help='overrides --open (for tests)')
     ap.add_argument('--quiet', action='store_true')
+    ap.add_argument('--log-file', help='write messages to this file (a server without a window)')
     a = ap.parse_args()
+    if a.log_file:
+        os.makedirs(os.path.dirname(os.path.abspath(a.log_file)), exist_ok=True)
+        sys.stdout = sys.stderr = open(a.log_file, 'w', buffering=1, encoding='utf-8', errors='replace')
     a.open = a.open and not a.no_open
     root = os.path.realpath(a.root)
     if not os.path.isfile(os.path.join(root, 'index.html')):
@@ -252,6 +286,7 @@ def main():
     Handler.quiet = a.quiet
     Handler.log = EventLog(root)
     Handler.stations = Stations(root)
+    state = StateFile(root)
     if a.action:
         Handler.log.switch(a.action == 'log')
     if Handler.log.on():
@@ -265,6 +300,7 @@ def main():
         url = 'http://localhost:%d/index.html' % port
         if already_running(port, Handler.app_id):
             print('Already running: ' + url)
+            state.write(port, Handler.app_id, 0)
             if a.open and not a.action:      # an open console notices the log switch by itself
                 open_browser(url)
             return
@@ -275,7 +311,10 @@ def main():
             error = e
     if server is None:
         sys.exit('No free port: %s' % error)
-    print('SDR console: %s\nKeep this window open. Press Ctrl+C to stop.' % url, flush=True)
+    state.write(port, Handler.app_id, os.getpid())
+    print('SDR console: ' + url)
+    if not a.log_file:
+        print('Keep this window open. Press Ctrl+C to stop.', flush=True)
     if a.open:
         open_browser(url)
     try:
@@ -284,6 +323,7 @@ def main():
         print('\nStopped.')
     finally:
         server.server_close()
+        state.remove()
 
 
 if __name__ == '__main__':

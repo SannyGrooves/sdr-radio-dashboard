@@ -57,3 +57,11 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install, use the menu, update, uninstall
         run: /bin/bash v3/test/get-mac.test.sh ${{ matrix.start }}
+  windows-command:
+    name: Windows command sdr-console
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install pywinpty==2.0.15
+      - run: python v3/test/windows-command.test.py

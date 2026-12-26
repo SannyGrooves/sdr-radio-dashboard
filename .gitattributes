@@ -7,3 +7,4 @@
 *.pl text eol=lf
 *.bat text eol=crlf
 *.py text eol=lf
+*.ps1 text eol=crlf
