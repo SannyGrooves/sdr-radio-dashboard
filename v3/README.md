@@ -97,6 +97,7 @@ v3/
   img/ic-r8600.webp           frontpaneel (1046×426)
   img/doc/*.webp              schermafbeeldingen voor de handleiding (o.a. kalibratie.webp = kalibratiebewijs)
   js/app.js                   status, afstemmen, geheugens, scan, bronwissel, verbindingskaart
+  js/autoscan.js              autoscan: uren zoeken en gevonden zenders bewaren in het geheugen
   js/bandplan.js              banden en voorinstellingen in de waterval
   js/presets.js               voorinstellingen: militair, vliegbases, babyfoons, vrije porto's
   js/stations.js              presetbrowser onderaan de pagina: zoeken, filteren, eigen lijst (ILGRadio) inlezen

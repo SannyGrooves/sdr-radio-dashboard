@@ -1,4 +1,5 @@
-/* bandplan.js – shows in the waterfalls which band you are looking at (coloured bar) and where the presets are.
+/* bandplan.js – shows in the waterfalls which band you are looking at (coloured bar) and where the presets and
+ * the stations found by the autoscan are.
  *
  * The bands come from BANDS (app.js) plus the services below, which have no chip of their own. Frequencies in kHz.
  * Military: NATO Joint Civil/Military Frequency Agreement 2021. Maritime HF: ITU Radio Regulations, Appendix 17. */
@@ -37,6 +38,17 @@ function presetPoints() {
   for (const g of PRESETS) for (const c of g.c) if (!by.has(c[1])) by.set(c[1], { f: c[1], t: (g.s ? g.s + ' ' : '') + c[0], c });
   return markPts = [...by.values()].sort((a, b) => a.f - b.f);
 }
+/* what to mark between two frequencies; the found stations first, so that they get their name. One on the frequency of a
+ * preset takes its place and name, others show their frequency in MHz. */
+const MARK_AUTO = '#2ee66b';
+function markPoints(lo, hi) {
+  const there = p => p.f >= lo && p.f <= hi, own = presetPoints().filter(there), taken = new Set();
+  const found = S.mems.filter(m => m.auto && there(m)).sort((a, b) => a.f - b.f).map(m => {
+    const p = own.find(p => Math.abs(p.f - m.f) <= 1); if (p) taken.add(p);
+    return { f: m.f, t: p ? p.t : String(+(m.f / 1000).toFixed(4)).replace('.', ','), auto: true, go: () => { S.scan = 0; memRecall(S.mems.indexOf(m)); } };
+  });
+  return found.concat(own.filter(p => !taken.has(p)).map(p => ({ f: p.f, t: p.t, go: () => setPreset(p.c) })));
+}
 /* o: x y w h = the waterfall, lo + span = its frequencies, size = text size, near = also name the previous and next band.
  * Returns the clickable labels: [x, y, width, height, action]. */
 function drawMarks(g, o) {
@@ -66,16 +78,15 @@ function drawMarks(g, o) {
     g.fillStyle = col; g.fillRect(a, o.y, Math.max(1, b - a - 1), bar);
     const w = g.measureText(s.band.n).width; if (w + 6 <= b - a) { g.fillStyle = '#0b0d14'; g.fillText(s.band.n, a + 3, base); }
   }
-  // presets: a tick each, and the name where there is room, on two lines
-  const rowEnd = [-1e9, -1e9], rh = o.size + 3, bottom = o.y + o.h;
-  for (const p of presetPoints()) {
-    if (p.f < o.lo || p.f > hi) continue;
-    const x = X(p.f), w = g.measureText(p.t).width + 6, lx = Math.min(x + 2, right - w), r = rowEnd.findIndex(e => lx >= e + 3);
-    g.fillStyle = '#fff'; g.fillRect(Math.round(x) - 0.5, bottom - 5, 1, 5);
+  // presets (white) and stations found by the autoscan (green): a tick each, and the name where there is room, on two lines
+  const used = [[], []], rh = o.size + 3, bottom = o.y + o.h;
+  for (const p of markPoints(o.lo, hi)) {
+    const x = X(p.f), w = g.measureText(p.t).width + 6, lx = Math.max(o.x, Math.min(x + 2, right - w)), r = used.findIndex(l => l.every(([a, b]) => lx >= b + 3 || lx + w + 3 <= a));
+    g.fillStyle = p.auto ? MARK_AUTO : '#fff'; if (p.auto) g.fillRect(Math.round(x) - 1, bottom - 9, 2, 9); else g.fillRect(Math.round(x) - 0.5, bottom - 5, 1, 5);
     if (r < 0 || o.h < bar + 2 * rh + 2) continue;
-    const y = bottom - 1 - (r + 1) * rh; rowEnd[r] = lx + w;
-    g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(lx, y, w, rh - 1); g.fillStyle = '#fff'; g.fillText(p.t, lx + 3, y + o.size - 0.5);
-    hits.push([lx, y, w, rh - 1, () => setPreset(p.c)]);
+    const y = bottom - 1 - (r + 1) * rh; used[r].push([lx, lx + w]);
+    g.fillStyle = p.auto ? MARK_AUTO : 'rgba(0,0,0,.7)'; g.fillRect(lx, y, w, rh - 1); g.fillStyle = p.auto ? '#04210e' : '#fff'; g.fillText(p.t, lx + 3, y + o.size - 0.5);
+    hits.push([lx, y, w, rh - 1, p.go]);
   }
   g.restore();
   return hits;
