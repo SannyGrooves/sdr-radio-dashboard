@@ -72,6 +72,7 @@
   <li><b>Mac:</b> <b>start-mac.command</b>, zie hieronder.</li>
 </ul>
 <p>De console opent in <b>Chrome</b> of <b>Edge</b> op <a href="http://localhost:8765/index.html">http://localhost:8765/index.html</a>. <code>localhost</code> telt als beveiligde verbinding; via een IP-adres van je netwerk werkt WebUSB alleen met https.</p>
+<p><b>Server starten bij het inloggen:</b> de server draait dan na elke aanmelding op de achtergrond; de browser open je zelf. Mac: typ <code>sdr-console</code> en kies <code>s</code>. Windows: dubbelklik <b>autostart-windows.bat</b> en kies <code>Y</code> (uit: <code>N</code>). Linux: <code>sh start-linux.sh autostart</code> (uit: <code>sh start-linux.sh noautostart</code>). Verplaats je op Windows of Linux de map <code>v3</code>, zet het dan opnieuw aan.</p>
 <h3 id="mac">Op een Mac (Catalina 10.15 t/m Tahoe 26)</h3>
 <p><b>Installeren met &eacute;&eacute;n opdracht (aanbevolen):</b> open Terminal, plak deze regel, druk Enter en typ je Mac-wachtwoord. De console wordt opgehaald, ge&iuml;nstalleerd en gestart, en het venster blijft open met een menu (openen, stoppen, controleren, logboek, bijwerken, verwijderen). Later opnieuw: typ <code>sdr-console</code>.</p>
 <pre>sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/v3/get-mac.sh)"</pre>

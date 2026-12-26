@@ -31,6 +31,20 @@ jobs:
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8765/index.html && break; sleep 0.5; done
           cat server.log
           node v3/test/smoke.mjs http://localhost:8765/index.html
+  autostart:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]      # the Mac version is in the installer job
+    name: Start at login (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq desktop-file-utils libglib2.0-bin
+      - shell: bash
+        run: bash v3/test/autostart.test.sh
   installer:
     strategy:
       fail-fast: false
