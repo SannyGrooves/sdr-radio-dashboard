@@ -121,6 +121,20 @@ await run('rtl', async p => {      // the main dial: exact steps with drag, mous
   const bad = Object.keys(want).filter(k => got[k] !== want[k]);
   check('the main dial tunes in exact steps', !bad.length, bad.length ? bad.map(k => [k, got[k], want[k]]) : Object.keys(want).length + ' cases');
 });
+await run('rtl', async p => {
+  const r = await p.evaluate(() => {
+    const bad = []; let n = 0;
+    PRESETS.forEach((g, i) => {
+      document.querySelectorAll('#presetGroups button')[i].click();
+      const b = [...document.querySelectorAll('#presetList button')]; if (b.length !== g.c.length) bad.push(g.n);
+      g.c.forEach((c, k) => { b[k].click(); syncPresets(); n++; if (Math.abs(S.f - c[1]) > 0.001 || S.mode !== c[2] || !b[k].classList.contains('on') || b[k].classList.contains('na') !== c[1] < 24000) bad.push([g.n, c[0], S.f, S.mode]); });
+    });
+    return { groups: PRESETS.length, n, bad };
+  });
+  check('every preset tunes to its frequency and mode', r.n > 100 && !r.bad.length, r);
+  const hint = await p.evaluate(() => { setPreset(PRESETS[2].c[0]); return document.querySelector('#toast').textContent; });
+  check('a short wave preset points to direct sampling', /Direct sampling/.test(hint), hint);
+});
 const logFile = new URL('../.run/console.log', import.meta.url), flag = new URL('../.run/log-on', import.meta.url);
 const post = headers => fetch(new URL('log', base), { method: 'POST', headers, body: 'smoke\x1b[31m\n' });
 check('the event log is on', (await (await fetch(new URL('log', base))).text()).trim() === 'on', '');
