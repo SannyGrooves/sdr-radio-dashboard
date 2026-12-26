@@ -71,8 +71,10 @@ class WideScope {
   fAt(x) { return this.center - this.rate / 2 + x / this.W * this.rate; }
   bind() {
     const cv = this.cv;
-    cv.addEventListener('click', e => { if (!this.rate) return; const r = cv.getBoundingClientRect(); this.cb.onTune(this.fAt(e.clientX - r.left)); });
-    cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); this.hover = e.clientX - r.left; });
+    this.hits = [];      // labels of the band plan: [x, y, width, height, action]
+    const hitAt = e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return this.hits.find(h => x >= h[0] && x < h[0] + h[2] && y >= h[1] && y < h[1] + h[3]); };
+    cv.addEventListener('click', e => { if (!this.rate) return; const h = hitAt(e); if (h) { h[4](); return; } this.cb.onTune(this.fAt(e.clientX - cv.getBoundingClientRect().left)); });
+    cv.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); this.hover = e.clientX - r.left; cv.style.cursor = hitAt(e) ? 'pointer' : ''; });
     cv.addEventListener('mouseleave', () => { this.hover = null; });
     const steps = wheelSteps();
     cv.addEventListener('wheel', e => { e.preventDefault(); const s = steps(e); if (s) this.cb.onStep(s, e.shiftKey); }, { passive: false });
@@ -81,9 +83,10 @@ class WideScope {
     const g = this.g, W = this.W, H = this.H, k = this.k; g.setTransform(k, 0, 0, k, 0, 0);
     g.fillStyle = '#05060b'; g.fillRect(0, 0, W, H);
     if (!this.rate) { g.fillStyle = '#8d95a8'; g.font = '13px system-ui'; g.fillText('wacht op IQ-gegevens…', 12, 24); return; }
-    const axisH = 18, sh = Math.round((H - axisH) * 0.42), wy = sh, wh = H - axisH - sh, X = f => (f - (this.center - this.rate / 2)) / this.rate * W;
+    const axisH = 18, sh = Math.round((H - axisH) * 0.42), wy = sh, wh = H - axisH - sh, mb = st.marks ? markBar(10) : 0, X = f => (f - (this.center - this.rate / 2)) / this.rate * W;
     // waterfall
-    g.imageSmoothingEnabled = true; g.drawImage(this.wf, 0, 0, 1024, 160, 0, wy, W, wh);
+    g.imageSmoothingEnabled = true; g.drawImage(this.wf, 0, 0, 1024, 160, 0, wy + mb, W, wh - mb);
+    this.hits = st.marks ? drawMarks(g, { x: 0, y: wy, w: W, h: wh, lo: (this.center - this.rate / 2) / 1000, span: this.rate / 1000, size: 10, font: 'system-ui', near: true }) : [];
     // spectrum
     const ref = st.ref, rng = st.range, y0 = db => Math.max(0, Math.min(sh, (ref - db) / rng * sh));
     g.strokeStyle = 'rgba(190,200,220,.15)'; g.lineWidth = 1; g.beginPath();
@@ -104,7 +107,7 @@ class WideScope {
     if (st.labels && st.labels.length) {
       g.font = '600 10px system-ui'; let n = 0; const used = [];
       for (const l of st.labels) { const x = X(l.f); if (x < 0 || x > W) continue; if (used.some(u => Math.abs(u - x) < 46)) continue; used.push(x);
-        const tw = g.measureText(l.t).width + 6, y = wy + 4 + (n % 3) * 13; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, y, tw, 12); g.fillStyle = l.c || '#ffe08a'; g.fillText(l.t, x + 3, y + 10); if (++n > 24) break; }
+        const tw = g.measureText(l.t).width + 6, y = wy + (st.marks ? 16 : 4) + (n % 3) * 13; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, y, tw, 12); g.fillStyle = l.c || '#ffe08a'; g.fillText(l.t, x + 3, y + 10); if (++n > 24) break; }
     }
     // axis
     g.fillStyle = '#0b0d14'; g.fillRect(0, H - axisH, W, axisH);

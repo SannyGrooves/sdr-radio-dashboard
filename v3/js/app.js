@@ -67,7 +67,7 @@ const DEF = {
   vol: -6, mute: false, rf: 1, sql: false, sqlDb: 8, notch: false, notchHz: 1000, bc: false, nr: false, nrLevel: 0.5, nb: 0,
   agc: 'M', deemph: 50, stereo: 'B', dialB: 'sql', dialC: 0,
   sc: { span: 200, center: true, start: 99900 }, scView: 'both', expand: false, page: 0, ref: -20, refAuto: true, range: 70, avg: 2,
-  wfSpeed: 'med', palette: 'icom', labels: true, keys: true, utc: false, beep: false,
+  wfSpeed: 'med', palette: 'icom', labels: true, marks: true, keys: true, utc: false, beep: false,
   scanMode: true, mems: [], srcPref: 'sim', simRate: 1024000,
   preatt: 0, rtlRate: 2048000, rtlGain: null, rtlPpm: 0, rtlDirect: false, rtlOffset: true, rtlInflight: 8,
   ui: 'auto', region: 'scherm', wide: true
@@ -372,7 +372,7 @@ function speakStatus() {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 function resetSettings() {
-  for (const k of ['vol', 'mute', 'rf', 'sql', 'sqlDb', 'notch', 'notchHz', 'bc', 'nr', 'nrLevel', 'nb', 'agc', 'deemph', 'stereo', 'tsAuto', 'ref', 'refAuto', 'range', 'avg', 'palette', 'wfSpeed', 'pitch', 'labels', 'scanMode']) S[k] = JSON.parse(JSON.stringify(DEF[k]));
+  for (const k of ['vol', 'mute', 'rf', 'sql', 'sqlDb', 'notch', 'notchHz', 'bc', 'nr', 'nrLevel', 'nb', 'agc', 'deemph', 'stereo', 'tsAuto', 'ref', 'refAuto', 'range', 'avg', 'palette', 'wfSpeed', 'pitch', 'labels', 'marks', 'scanMode']) S[k] = JSON.parse(JSON.stringify(DEF[k]));
   S.ts = TS_DEF[S.mode]; applyFilter(); pushParams(); toast('Standaardwaarden hersteld');
 }
 
@@ -859,7 +859,7 @@ function frame(ts) {
   if (specNew && !S.hold && ts - lastRow > ROW_MS[S.wfSpeed]) { specNew = false; lastRow = ts; tftPushRow(T.spec, LUT, scopeRef() - S.range, S.range - 8); }
   if (WS && S.wide && ts - lastWideDraw > WIDE_MS) {
     lastWideDraw = ts; const pb = rfPassband();
-    WS.draw({ ref: wideRef(), range: S.range, scLo: tv.vs * 1000, scHi: (tv.vs + tv.span) * 1000, pb: [pb[0] * 1000, pb[1] * 1000], f: S.f * 1000, dc: SRC === RTL ? SRC.center : null, labels: wideLabels() });
+    WS.draw({ ref: wideRef(), range: S.range, scLo: tv.vs * 1000, scHi: (tv.vs + tv.span) * 1000, pb: [pb[0] * 1000, pb[1] * 1000], f: S.f * 1000, dc: SRC === RTL ? SRC.center : null, labels: wideLabels(), marks: S.marks });
   }
   drawTft(T.spec);
   tickSleep(); tickScan(ts);

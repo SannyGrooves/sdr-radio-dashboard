@@ -1,5 +1,6 @@
 /* presets.js – presets: groups of fixed frequencies under the panel (the bands are in app.js).
  *
+ * s: short name in front of the label where the label alone says too little (in the waterfall).
  * c: [label, frequency in kHz, mode, what it is].  Only openly published frequencies; checked December 2026.
  * Air band channels in 8.33 kHz notation are tuned to the real carrier: channel 125.330 = 125.325 MHz.
  * Sources per group: handleiding.html, "Voorinstellingen". */
@@ -38,7 +39,7 @@ const PRESETS = [
     ['Transport 18030', 18030, 'usb', 'militaire transportluchtvaart'],
     ['Langeafstand 8131', 8131, 'usb', 'langeafstandsluchtvaart']
   ] },
-  { n: 'Vliegbasis Gilze-Rijen', c: [
+  { n: 'Vliegbasis Gilze-Rijen', s: 'Gilze', c: [
     ['Toren', 125325, 'am', 'Gilze-Rijen Tower, kanaal 125.330'],
     ['Toren UHF', 277350, 'am', 'Gilze-Rijen Tower'],
     ['Toren reserve', 122100, 'am', 'Gilze-Rijen Tower, ook gebruikt door andere vliegbases'],
@@ -66,7 +67,7 @@ const PRESETS = [
     ['NAVO GCI 363,100', 363100, 'am', 'NATO Common GCI'],
     ['NAVO GCA 385,400', 385400, 'am', 'NATO GCA']
   ] },
-  { n: 'Gilze squadrons', c: [
+  { n: 'Gilze squadrons', s: 'Gilze', c: [
     ['298 OCC 30,750', 30750, 'fm', '298 Squadron, primair'],
     ['298 OCC 40,900', 40900, 'fm', '298 Squadron, reserve'],
     ['298 OPS 50,900', 50900, 'fm', '298 Squadron, 35C'],
@@ -106,7 +107,7 @@ const PRESETS = [
     ['DHC 139,950', 139950, 'am', 'lucht-lucht, Air Power Demo'],
     ['DHC 244,700', 244700, 'am', 'Defensie Helikopter Commando']
   ] },
-  { n: 'Gilze basisnetten', c: [
+  { n: 'Gilze basisnetten', s: 'Gilze', c: [
     ['Mason 68,050', 68050, 'fm', 'basisnet, toren'],
     ['Rekstok 68,200', 68200, 'fm', 'basisnet'],
     ['Gaspook 68,350', 68350, 'fm', 'basisnet'],
@@ -127,7 +128,7 @@ const PRESETS = [
     ['Gaspak 71,975', 71975, 'fm', 'basisnet'],
     ['Brandweer 146,090', 146090, 'am', 'Brandweer AC VZ']
   ] },
-  { n: 'Vliegbasis Volkel', c: [
+  { n: 'Vliegbasis Volkel', s: 'Volkel', c: [
     ['Toren', 136075, 'am', 'Volkel Tower, kanaal 136.080'],
     ['Toren UHF', 291100, 'am', 'Volkel Tower'],
     ['Toren reserve', 122100, 'am', 'Volkel Tower, ook gebruikt door andere vliegbases'],
@@ -136,7 +137,7 @@ const PRESETS = [
     ['Nadering UHF', 388525, 'am', 'Rapcon South'],
     ['Aankomst UHF', 291200, 'am', 'Volkel Arrival']
   ] },
-  { n: 'Babyfoons', c: [
+  { n: 'Babyfoons', s: 'Babyfoon', c: [
     ['40,665', 40665, 'fm', 'analoge babyfoon'],
     ['40,675', 40675, 'fm', 'analoge babyfoon, o.a. Philips kanaal B'],
     ['40,685', 40685, 'fm', 'analoge babyfoon'],

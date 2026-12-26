@@ -192,6 +192,7 @@ function menuItems(kind) {
     rng: opt('Dynamisch bereik', ['50 dB', '60 dB', '70 dB', '80 dB', '100 dB'], () => Math.max(0, [50, 60, 70, 80, 100].indexOf(S.range)), i => { S.range = [50, 60, 70, 80, 100][i]; pushParams(); }),
     avg: num('Middeling scope', 1, 4, 1, () => S.avg, v => { S.avg = v; pushParams(); }),
     lab: opt('Zenderlabels (SIM)', OFFON, () => S.labels ? 1 : 0, i => { S.labels = !!i; pushParams(); }),
+    marks: opt('Voorinstellingen in waterval', OFFON, () => S.marks ? 1 : 0, i => { S.marks = !!i; pushParams(); }),
     clk: opt('Klok', ['LOKAAL', 'UTC'], () => S.utc ? 1 : 0, i => { S.utc = !!i; pushParams(); }),
     keys: opt('Sneltoetsen (toetsenbord)', OFFON, () => S.keys ? 1 : 0, i => { S.keys = !!i; pushParams(); }),
     beep: opt('Pieptoon bij toetsen', OFFON, () => S.beep ? 1 : 0, i => { S.beep = !!i; pushParams(); }),
@@ -201,7 +202,7 @@ function menuItems(kind) {
   if (kind === 'quick') return [I.src, I.afil, I.ts, I.agc, I.nb, I.nr, I.notch, I.sql, rtl ? I.rgain : I.srate, I.de];
   return [head('GEHEUGEN'), I.msave, head('BRON'), I.src, I.dev, I.tuner, I.range, I.rrate, I.rgain, I.ppm, I.bias, I.direct, I.offs, I.infl, I.srate,
     head('ONTVANGER'), I.afil, I.smode, I.ts, I.agc, I.nb, I.nr, I.nrl, I.notch, I.notchf, I.bc, I.sql, I.pitch, I.de, I.dv, I.out,
-    head('SCOPE'), I.pal, I.spd, I.ref, I.rng, I.avg, I.lab,
+    head('SCOPE'), I.pal, I.spd, I.ref, I.rng, I.avg, I.lab, I.marks,
     head('OVERIG'), I.clk, I.keys, I.beep, I.cal, I.rst];
 }
 function fmtMHz(hz) { return (hz < 1e6 ? (hz / 1e3) + ' kHz' : (hz / 1e6).toFixed(hz % 1e6 ? 1 : 0) + ' MHz').replace('.', ','); }
@@ -305,7 +306,11 @@ function drawScope(g, L, spec) {
   const div = tv.span / 10;
   if (S.scView === 'af') drawAf(g, L);
   else {
-    if (L.wh) { g.imageSmoothingEnabled = true; g.drawImage(T.wf, 0, 0, WFN, L.wh * TK, 0, L.wy, W, L.wh); }
+    if (L.wh) {
+      const top = S.marks && !L.sh ? 13 : 0, wy = L.wy + top + (S.marks ? markBar(8) : 0), wh = L.wy + L.wh - wy;      // without a spectrum the range labels stand above the bar
+      g.imageSmoothingEnabled = true; g.drawImage(T.wf, 0, 0, WFN, wh * TK, 0, wy, W, wh);
+      if (S.marks) drawMarks(g, { x: 0, y: L.wy + top, w: W, h: L.wh - top - 11, lo: tv.vs, span: tv.span, size: 8, font: TFONT });
+    }
     if (L.sh) {
       const sy = L.scY, sh = L.sh, ref = scopeRef(), rng = S.range, y0 = db => sy + clamp((ref - db) / rng * sh, 0, sh);
       g.strokeStyle = 'rgba(190,200,220,.28)'; g.lineWidth = 1; g.beginPath();
@@ -334,7 +339,7 @@ function drawScope(g, L, spec) {
     }
     if (S.labels && SRC.kind === 'sim' && tv.span <= 200) {
       g.font = '600 8px ' + TFONT; g.textAlign = 'left'; let n = 0;
-      for (const st of SCENE) { if (!st.lab || st.f < tv.vs || st.f > tv.vs + tv.span) continue; const x = X(st.f), yy = L.scY + 13 + (n % 3) * 10; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, yy, g.measureText(st.lab).width + 4, 9); g.fillStyle = '#ffe08a'; g.fillText(st.lab, x + 2, yy + 7.5); if (++n > 12) break; }
+      for (const st of SCENE) { if (!st.lab || st.f < tv.vs || st.f > tv.vs + tv.span) continue; const x = X(st.f), yy = L.scY + (S.marks && !L.sh ? 27 : 13) + (n % 3) * 10; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, yy, g.measureText(st.lab).width + 4, 9); g.fillStyle = '#ffe08a'; g.fillText(st.lab, x + 2, yy + 7.5); if (++n > 12) break; }
     }
   }
   if (S.oor) {
