@@ -47,10 +47,11 @@ def run(cmd, *want, code=0, cwd=None, env=None):
 
 
 class Window:
-    def __init__(self, cmd):
-        self.p = winpty.PtyProcess.spawn(cmd, dimensions=(50, 200))
+    def __init__(self, folder, cmd):
+        self.p = winpty.PtyProcess.spawn(['cmd.exe', '/d'], cwd=folder, dimensions=(50, 200))
         self.text, self.pos = '', 0
         threading.Thread(target=self.read, daemon=True).start()
+        self.p.write(cmd + '\r\n')
 
     def read(self):
         try:
@@ -127,7 +128,7 @@ sdr('autostart off', 'no longer starts')
 sdr('autostart', 'login: off')
 
 print('== the window that opens when you start')
-w = Window('cmd /d /s /c ""%s" --no-browser"' % os.path.join(app, 'start-windows.bat'))
+w = Window(app, 'start-windows.bat --no-browser')
 w.want('console running: http://localhost:8765')
 w.want('running at http://localhost:8765')
 w.want('start | stop | status | open | log | doctor | fix | autostart | update | uninstall')
