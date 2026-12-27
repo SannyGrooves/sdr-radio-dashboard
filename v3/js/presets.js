@@ -1,4 +1,4 @@
-/* presets.js – presets: groups of fixed frequencies under the panel (the bands are in app.js).
+/* presets.js – presets: groups of fixed frequencies under the panel (the bands are in bands.js).
  *
  * s: short name in front of the label where the label alone says too little (in the waterfall).
  * c: [label, frequency in kHz, mode, what it is].  Only openly published frequencies; checked December 2026.

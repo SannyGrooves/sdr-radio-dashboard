@@ -31,6 +31,16 @@ jobs:
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8765/index.html && break; sleep 0.5; done
           cat server.log
           node v3/test/smoke.mjs http://localhost:8765/index.html
+  server:
+    name: Radio server and its page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { CHROME_CHANNEL: chrome }
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm install --no-save playwright-core@1
+      - run: node server/test/server.test.js
+      - run: node server/test/page.test.mjs
   autostart:
     strategy:
       fail-fast: false

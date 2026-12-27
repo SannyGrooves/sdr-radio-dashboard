@@ -1,7 +1,7 @@
 /* bandplan.js – shows in the waterfalls which band you are looking at (coloured bar) and where the presets and
  * the stations found by the autoscan are.
  *
- * The bands come from BANDS (app.js) plus the services below, which have no chip of their own. Frequencies in kHz.
+ * The bands come from BANDS (bands.js) plus the services below, which have no chip of their own. Frequencies in kHz.
  * Military: NATO Joint Civil/Military Frequency Agreement 2021. Maritime HF: ITU Radio Regulations, Appendix 17. */
 'use strict';
 

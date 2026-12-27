@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c12">
+<title>SDR server</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="cli.css">
+</head>
+<body>
+<header>
+  <div id="line1"><strong id="freq">-</strong><span id="mode"></span><button type="button" id="listen" aria-pressed="false">Listen</button></div>
+  <div id="line2"><span id="name"></span><span id="link" role="status">connecting ...</span></div>
+  <div id="smeter" title="Signal strength"><i></i><span id="sig"></span></div>
+  <canvas id="spec" width="1024" height="180" role="img" aria-label="Spectrum and waterfall. Click to tune."></canvas>
+</header>
+<main id="out" role="log" aria-live="polite" tabindex="-1"></main>
+<footer>
+  <div id="keys">
+    <button type="button" data-c="down 1" aria-label="One step down">&minus;</button><button type="button" data-c="up 1" aria-label="One step up">+</button>
+    <button type="button" data-c="seek down" aria-label="Seek down">&laquo; seek</button><button type="button" data-c="seek" aria-label="Seek up">seek &raquo;</button>
+    <button type="button" data-c="width auto">auto width</button><button type="button" data-c="list">stations</button><button type="button" data-c="save">save</button>
+    <button type="button" data-c="band">bands</button><button type="button" data-c="status">status</button><button type="button" data-c="help">help</button>
+  </div>
+  <form id="form" autocomplete="off">
+    <label for="in">sdr&gt;</label>
+    <input id="in" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="100.1 or help" maxlength="200">
+    <label id="volL">vol <input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume on this device"></label>
+  </form>
+</footer>
+<script src="cli.js"></script>
+</body>
+</html>

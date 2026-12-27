@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - run: shellcheck -S warning installers/*.sh installers/*.command installers/linux/*.sh installers/test/*.sh
+      - run: shellcheck -S warning installers/*.sh installers/*.command installers/linux/*.sh installers/test/*.sh server/*.sh
       - run: sudo apt-get update -q && sudo apt-get install -yq desktop-file-utils libglib2.0-bin
       - run: bash installers/test/ubuntu.test.sh
   ubuntu-empty:
@@ -37,6 +37,35 @@ jobs:
             sudo -u user -H SDR_REPO="$SDR_REPO" SDR_BRANCH="$SDR_BRANCH" bash -c "$(cat /install.sh)" sdr --yes --no-browser
             google-chrome --version
             sudo -u user -H /home/user/.local/bin/sdr-console status'
+  raspberry-pi:
+    name: Raspberry Pi server (ARM, systemd)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash installers/test/raspberry-pi.test.sh
+  raspberry-pi-debian:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:      # the systems under Raspberry Pi OS
+          - { image: 'debian:12', platform: linux/arm64 }
+          - { image: 'debian:13', platform: linux/arm64 }
+          - { image: 'debian:13', platform: linux/arm/v7 }
+    name: Raspberry Pi server (${{ matrix.image }}, ${{ matrix.platform }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          docker run --rm --platform ${{ matrix.platform }} -v "$PWD:/repo:ro" ${{ matrix.image }} bash -ec '
+            apt-get update -q && apt-get install -yq sudo procps >/dev/null
+            useradd -m user && echo "user ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/user
+            sudo -u user -H bash /repo/installers/install-raspberry-pi.sh --yes
+            uname -m; node -p process.arch; node -v
+            sudo -u user -H server-cli.sh status
+            sudo -u user -H server-cli.sh stop
+            sudo -u user -H node /repo/server/test/server.test.js'
   nixos:
     name: NixOS module
     runs-on: ubuntu-latest
