@@ -7,11 +7,13 @@ Use this instead of "python -m http.server":
  - the browser checks for new files on every load, so an update never runs mixed with old scripts;
  - reachable from this computer only (127.0.0.1); hidden files and folder listings are refused.
 
-  python sdr-server.py [log | nolog] [--port N] [--open] [--root FOLDER] [--quiet] [--log-file FILE]
+  python sdr-server.py [log | nolog] [--port N] [--open] [--root FOLDER] [--quiet] [--log-file FILE] [--data FOLDER]
 Without --port the first free port from 8765 is used. --open starts Chrome, Edge or Chromium.
 'log' switches the event log on: the page then writes what happens to .run/console.log (for finding problems).
 It stays on for the next starts, until 'nolog'. Works on a console that is already running too.
 While it runs, .run/server.json holds the port, so that sdr-console.ps1 (Windows) can find and stop it.
+--data keeps the stations, the event log and server.json in that folder instead of .run, for a console that is
+installed in a folder it cannot write to (NixOS) or that an update replaces (installers/).
 Needs Python 3.7 or newer, standard library only.
 """
 import argparse
@@ -42,8 +44,8 @@ TYPES = {
 class EventLog:
     """.run/console.log, written only while .run/log-on exists (the same files as sdr-console.sh and sdr-server.pl)"""
 
-    def __init__(self, root):
-        self.dir = os.path.join(root, '.run')
+    def __init__(self, data):
+        self.dir = data
         self.file = os.path.join(self.dir, 'console.log')
         self.flag = os.path.join(self.dir, 'log-on')
         self.lock = threading.Lock()
@@ -72,8 +74,8 @@ class EventLog:
 class Stations:
     """.run/stations.json, the stations stored in the console (the same file as sdr-server.pl)"""
 
-    def __init__(self, root):
-        self.file = os.path.join(root, '.run', 'stations.json')
+    def __init__(self, data):
+        self.file = os.path.join(data, 'stations.json')
         self.lock = threading.Lock()
 
     def read(self):
@@ -94,8 +96,8 @@ class Stations:
 class StateFile:
     """.run/server.json: where the server of this folder runs, for sdr-console.ps1"""
 
-    def __init__(self, root):
-        self.file = os.path.join(root, '.run', 'server.json')
+    def __init__(self, data):
+        self.file = os.path.join(data, 'server.json')
 
     def write(self, port, app_id, pid):      # pid 0: a server that another process started
         try:
@@ -211,6 +213,12 @@ class Handler(SimpleHTTPRequestHandler):
         if local != '.' and any(p.startswith('.') for p in local.split(os.sep)):
             self.send_error(403)
             return None
+        # NixOS gives every file the date 1970, so after an update the browser would hear that nothing changed
+        try:
+            if os.stat(self.translate_path(self.path)).st_mtime < 86400:
+                del self.headers['If-Modified-Since']
+        except OSError:
+            pass
         return super().send_head()
 
     def list_directory(self, path):
@@ -274,6 +282,7 @@ def main():
     ap.add_argument('--no-open', action='store_true', help='overrides --open (for tests)')
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--log-file', help='write messages to this file (a server without a window)')
+    ap.add_argument('--data', help='folder for the stations, the event log and server.json (default: .run in the root)')
     a = ap.parse_args()
     if a.log_file:
         os.makedirs(os.path.dirname(os.path.abspath(a.log_file)), exist_ok=True)
@@ -282,11 +291,12 @@ def main():
     root = os.path.realpath(a.root)
     if not os.path.isfile(os.path.join(root, 'index.html')):
         sys.exit('index.html not found in ' + root)
+    data = os.path.abspath(a.data) if a.data else os.path.join(root, '.run')
     Handler.app_id = hashlib.sha256(root.encode('utf-8', 'surrogatepass')).hexdigest()[:16]
     Handler.quiet = a.quiet
-    Handler.log = EventLog(root)
-    Handler.stations = Stations(root)
-    state = StateFile(root)
+    Handler.log = EventLog(data)
+    Handler.stations = Stations(data)
+    state = StateFile(data)
     if a.action:
         Handler.log.switch(a.action == 'log')
     if Handler.log.on():

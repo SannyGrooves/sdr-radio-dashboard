@@ -1,0 +1,70 @@
+# Runs the installers in installers/ for real on every system.
+name: installers
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:      # for the parts that download the console: the code under test
+  SDR_REPO: ${{ github.event.pull_request.head.repo.html_url || format('{0}/{1}', github.server_url, github.repository) }}
+  SDR_BRANCH: ${{ github.head_ref || github.ref_name }}
+jobs:
+  ubuntu:
+    name: Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck -S warning installers/*.sh installers/*.command installers/linux/*.sh installers/test/*.sh
+      - run: sudo apt-get update -q && sudo apt-get install -yq desktop-file-utils libglib2.0-bin
+      - run: bash installers/test/ubuntu.test.sh
+  ubuntu-empty:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:stable']
+    name: Without Python and browser (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install python3, curl and Chrome, and download the console
+        run: |
+          docker run --rm -e SDR_REPO -e SDR_BRANCH -v "$PWD/installers/install-ubuntu.sh:/install.sh:ro" ${{ matrix.image }} bash -ec '
+            apt-get update -q && apt-get install -yq sudo >/dev/null
+            useradd -m user && echo "user ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/user
+            sudo -u user -H SDR_REPO="$SDR_REPO" SDR_BRANCH="$SDR_BRANCH" bash -c "$(cat /install.sh)" sdr --yes --no-browser
+            google-chrome --version
+            sudo -u user -H /home/user/.local/bin/sdr-console status'
+  nixos:
+    name: NixOS module
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon
+      - run: |
+          . "$HOME/.nix-profile/etc/profile.d/nix.sh"
+          NIX_PATH=nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz bash installers/test/nixos.test.sh
+  mac:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash installers/test/mac.test.sh
+      - name: Without a browser, and downloaded
+        run: |
+          sudo rm -rf "/Applications/Google Chrome.app" "/Applications/Microsoft Edge.app" "/Applications/Chromium.app" "/Applications/Brave Browser.app"
+          bash installers/test/mac.test.sh online
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - shell: cmd
+        run: |
+          set "PSModulePath="
+          powershell -NoProfile -ExecutionPolicy Bypass -File installers\test\windows.test.ps1
