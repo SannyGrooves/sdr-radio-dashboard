@@ -15,22 +15,84 @@ technical notes: [`v3/README.md`](v3/README.md).
 
 ---
 
+## Features
+
+**Receiving**
+- Real reception with an RTL-SDR dongle over WebUSB, or a built-in simulation without hardware.
+- USB, LSB, CW, CW-R, AM, FM and WFM, with adjustable filter width, IF shift, notch, noise blanker, noise reduction, AGC and squelch.
+  Digital voice (DV) exists only in the simulation.
+- **Auto filter width** measures the signal and sets the filter to fit.
+- A precise main dial for mouse, wheel and trackpad, with fine tuning in 1/10 steps.
+
+**Finding stations**
+- **SCAN** goes to the next signal on every press, and picks the filter width and the usual modulation by itself.
+- **[Autoscan](#autoscan)** keeps searching for hours and stores every station it finds.
+- **[Preset browser](#preset-browser)** with about 15,000 stations, plus a list you load yourself.
+- **[208 presets in 10 groups](#presets)**: military, Dutch air bases, baby monitors and licence-free radios.
+- **[Bands and presets in the waterfall](#bands-and-presets-in-the-waterfall)**, with names you can click.
+
+**Keeping them**
+- **SAVE** and **RECALL** keys. Stored stations are kept automatically, also after the server stops.
+
+**Running it**
+- Starts with one command or a double-click on macOS, Windows and Linux; the `sdr-console` command on macOS and Windows.
+- Can [start when you log in](#start-the-server-when-you-log-in).
+- **[Sound check](#no-sound)** that says why it is silent, and an [event log](#event-log) for finding problems afterwards.
+- Recovers by itself when the dongle drops out or the signal processing hangs.
+- Compact touch layout for phones and tablets.
+
+---
+
 ## Screenshots
+
+These were made with the simulation and with the built-in fake dongle, so the signals are not real stations.
+
+### Autoscan
+
+<img src="v3/img/doc/autoscan.webp" alt="Autoscan running: two stations found, marked green in the waterfall, with the green autoscan bar at the bottom" width="760">
+
+Start it with **Autoscan** at the top or the <kbd>A</kbd> key. It keeps scanning the current band, or all bands with *Alle banden*, until
+you press **Stoppen**. Each station is stored once, right when it is found, in the group *scanned signals*, and is green in the waterfall.
+
+### Preset browser
+
+<img src="v3/img/doc/presetbrowser.webp" alt="Preset browser with a search for EHAM, showing the Schiphol frequencies" width="760">
+
+At the bottom of the page. Search by name, place, airport code, language or frequency; filter by source, band, language,
+country or *nu in de lucht* (on the air now); click a line to tune. It contains all presets, your scanned signals and a built-in library of
+about 15,000 stations: shortwave and medium wave, maritime, military and European air band, from [EiBi](http://www.eibispace.de/)
+and [OurAirports](https://ourairports.com/data/).
+
+You can add a station list of your own (CSV, dBASE, Excel or zip), such as the
+[ILGRadio database](https://www.ilgradio.com/Download/databases/) with about 87,000 lines. That database is not included: you need
+your own password from ILGRadio.
+
+### Bands and presets in the waterfall
+
+<img src="v3/img/doc/waterval.webp" alt="Waterfall with a coloured air band bar and the names of nearby presets" width="760">
+
+The coloured bar names the band you are looking at. The marks at the bottom are presets (white) and stations found by autoscan (green).
+In the IQ window you can click a name to tune to it, or click the previous or next band to jump there.
+Switch it off with MENU › SCOPE › *Voorinstellingen in waterval*.
+
+### Presets
+
+<img src="v3/img/doc/voorinstellingen.webp" alt="Preset groups, with the frequencies of Gilze-Rijen air base opened" width="760">
+
+Pick a group, then a frequency; the mode follows. The [manual](v3/handleiding.html) lists the source of each group.
+
+### Panel, screen and menus
 
 | | |
 |---|---|
-| <img src="v3/img/doc/paneel.webp" alt="Numbered front panel" width="400"> | <img src="v3/img/doc/tft.webp" alt="TFT screen in LSB with spectrum and waterfall" width="400"> |
-| **Front panel.** Every key, dial and LED on the photo is live: POWER, DIAL A (volume), DIAL B (squelch / RF gain), DIAL C (filter, shift, notch, NR), the main tuning dial, SCAN, PRIO, NEXT / PREV GROUP, RECALL, SAVE, MENU, QUICK, … | **The TFT screen.** Mode, filter, dBµ S-meter, frequency, spectrum scope and waterfall. Tap the mode, the filter, the frequency or the spectrum to change them. |
-| <img src="v3/img/doc/tft-menu.webp" alt="MENU with the RTL-SDR settings" width="400"> | <img src="v3/img/doc/tft-p2.webp" alt="Soft-key page 2 with P.AMP/ATT" width="400"> |
-| **MENU.** Signal source, detected tuner, sample rate, tuner gain, PPM correction, bias-tee, direct sampling (HF) and all receiver and scope settings. | **Soft keys** in four pages: SPAN, HOLD, CENT/FIX, EXPD/SET · MODE, FIL, TS, P.AMP/ATT · NB, NR, NOTCH, AGC · REF, SPEED, colour, CLR WF. |
+| <img src="v3/img/doc/paneel.webp" alt="Front panel with the SAVE, RECALL, NEXT GROUP and PREV GROUP keys" width="400"> | <img src="v3/img/doc/tft.webp" alt="TFT screen in LSB with spectrum, band bar and waterfall" width="400"> |
+| **Front panel.** The keys and dials on the photo work: POWER, DIAL A (volume), DIAL B (squelch / RF gain), DIAL C (filter, shift, notch, NR), the main tuning dial, SCAN, PRIO, NEXT / PREV GROUP, RECALL, SAVE, MENU, QUICK, … | **The TFT screen.** Mode, filter, dBµ S-meter, frequency, spectrum scope and waterfall. Tap the mode, the filter, the frequency or the spectrum to change them. |
+| <img src="v3/img/doc/tft-menu.webp" alt="MENU with storing stations, autoscan and signal source" width="400"> | <img src="v3/img/doc/tft-quick.webp" alt="QUICK menu with auto filter width" width="400"> |
+| **MENU.** Storing stations, autoscan, signal source, sample rate, tuner gain, PPM correction, bias-tee, direct sampling (HF) and all receiver and scope settings. | **QUICK.** The settings you use most, including *Auto filterbreedte* (auto filter width), tuning step, AGC, noise reduction and squelch. |
+| <img src="v3/img/doc/tft-function.webp" alt="FUNCTION screen with tiles" width="400"> | <img src="v3/img/doc/tft-p2.webp" alt="Soft-key page 2 with P.AMP/ATT" width="400"> |
+| **FUNCTION.** Tap a tile to switch AGC, NB, NR, notch, squelch, tuning step, RF gain, de-emphasis or audio output. | **Soft keys** in four pages: SPAN, HOLD, CENT/FIX, EXPD/SET · MODE, FIL, TS, P.AMP/ATT · NB, NR, NOTCH, AGC · REF, SPEED, colour, CLR WF. |
 | <img src="v3/img/doc/verbinden.webp" alt="Connect card: Verbind RTL-SDR or Simulatie gebruiken" width="400"> | <img src="v3/img/doc/compact.webp" alt="Compact layout on a phone" width="190"> |
 | **Connect card** on start: *Verbind RTL-SDR* (connect the dongle) or *Simulatie gebruiken* (simulation). The browser only asks for USB access when you click. | **Phones and tablets** (below 900 px) get a compact touch layout with a quick bar and the panel in sections. |
-
-**Preset browser.** At the bottom of the page: search, filter and tune through all presets and a built-in library of about 15,000
-stations (shortwave and medium wave, maritime, military and European air band, from [EiBi](http://www.eibispace.de/) and
-[OurAirports](https://ourairports.com/data/)), plus a station list you load yourself
-(CSV, dBASE, Excel or zip), such as the [ILGRadio database](https://www.ilgradio.com/Download/databases/) with about 87,000 lines.
-That database is not included: you need your own password from ILGRadio.
 
 ---
 
@@ -295,10 +357,25 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
    shows *BUITEN BEREIK*.
 6. Unplugging is safe: within about 1.5 s the console switches to the simulation without a reload and
    reconnects when you plug the dongle back in.
+7. Only one tab can use the dongle. A second tab leaves it alone and offers **Hier gebruiken** (use it here).
+8. **Sneltoetsen** at the top lists all keyboard shortcuts, such as `g` to type a frequency, `s` for SCAN and `m` to mute.
 
-**Try it without hardware:** open `http://localhost:8765/v3/index.html?mock=rtl`. This loads a fake
+**Try it without hardware:** open `http://localhost:8765/index.html?mock=rtl`. This loads a fake
 RTL-SDR (`v3/test/mock-usb.js`) with test stations on 100.0, 100.3, 125.0, 145.5 and 433.92 MHz, so you
 can see the whole RTL path, menus and error messages. See §12 of the manual for the error simulations.
+
+### No sound?
+
+<img src="v3/img/doc/geluidscontrole.webp" alt="Sound check window with test tone and diagnosis" width="420" align="right">
+
+Click **Geluidscontrole** (sound check) at the top. It names the cause, such as muted, squelch closed, volume low or no data from the
+dongle, and offers a button to fix it where it can.
+
+- **Speel testtoon** plays a test tone, also without a dongle. If you don't hear it, check the volume and output of your computer.
+- **Kopieer diagnose** copies a text you can add to a problem report.
+- Browsers only start sound after a click, so click once on the page after a reload.
+
+<br clear="right">
 
 ---
 
