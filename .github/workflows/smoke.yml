@@ -41,6 +41,7 @@ jobs:
       - run: npm install --no-save playwright-core@1
       - run: node server/test/server.test.js
       - run: node server/test/page.test.mjs
+      - run: node server/test/panel.test.mjs
   autostart:
     strategy:
       fail-fast: false

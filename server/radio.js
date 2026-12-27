@@ -81,9 +81,10 @@ class Radio extends EventEmitter {
     this.dir = dataDir; this.file = path.join(dataDir, 'server-cli.json'); this.stationFile = path.join(dataDir, 'stations.json');
     this.S = { ...DEF, ...this.read(this.file, {}) };
     if (!MODES[this.S.mode] || !Number.isFinite(this.S.f)) Object.assign(this.S, { f: DEF.f, mode: DEF.mode, lo: DEF.lo, hi: DEF.hi });
-    if (!RATES.includes(this.S.rate)) this.S.rate = RATE_DEFAULT;
+    if (!(this.S.rate > 225000 && this.S.rate <= 3200000)) this.S.rate = RATE_DEFAULT;
     this.S.bias = false;      // voltage on the antenna cable only when asked for, as in the console
     this.meter = null; this.wide = null; this.found = new Map(); this.calls = new Map(); this.callId = 0; this.listeners_ = 0; this.watchers = 0; this.busyUntil = 0; this.queued = 0; this.dropped = 0; this.seeking = null; this.fit = null;
+    this.own = true; this.by = '';      // own: the window follows the station; false: a console (panel) chooses it itself. by: who changed something last
     this.spawnDsp();
     this.timer = setInterval(() => this.watchDsp(), 2000);
     this.setSource(this.S.source);
@@ -127,6 +128,7 @@ class Radio extends EventEmitter {
   /* nobody listens or looks: then the samples are not processed, and the Pi stays cool */
   active() { return this.watchers > 0 || this.listeners_ > 0 || !!this.seeking || Date.now() < this.busyUntil; }
   onIq(src, m) {
+    if (src === this.src && src.kind === 'rtl') this.emit('iq', m);
     if (src !== this.src || !this.active()) return;
     if (this.queued > 10) { if (!(this.dropped++ % 500)) console.warn('this computer is too slow for ' + m.rate / 1e6 + ' MS/s: samples dropped'); return; }
     this.queued++; this.dsp.postMessage({ type: 'iq', src: src.kind, t: performance.timeOrigin + performance.now(), ...m }, [m.buf]);
@@ -141,7 +143,7 @@ class Radio extends EventEmitter {
       const src = this.src = kind === 'sim' ? new Sim(1024000) : new RtlTcp({ rate: this.S.rate, gain: this.S.gain, ppm: this.S.ppm, bias: this.S.bias, direct: false }, this.dir);
       src.on('iq', m => this.onIq(src, m));
       src.on('state', () => { if (src === this.src) this.emit('state'); });
-      src.on('open', () => { if (src === this.src) this.push(); });
+      src.on('open', () => { if (src !== this.src) return; if (src.v4 && src.s.direct) src.set('direct', false); this.push(); this.emit('state'); });
       this.dsp.postMessage({ type: 'reset', src: kind }); this.push();
       stopped.then(() => { if (src === this.src) src.start(); });
     }
@@ -161,16 +163,16 @@ class Radio extends EventEmitter {
   push() {
     const S = this.S, src = this.src; if (!src) return;
     const f = S.f * 1000;
-    if (src.kind === 'rtl') {      // below 24 MHz the V3 receives without its tuner; the V4 converts by itself
+    if (src.kind === 'rtl' && this.own) {      // below 24 MHz the V3 receives without its tuner; the V4 converts by itself
       const direct = f < 24e6 && !src.v4; if (direct !== src.s.direct) src.set('direct', direct);
     }
-    if (!this.seeking) src.tune(this.center(f));
+    if (!this.seeking && this.own) src.tune(this.center(f));
     if (src.focus) src.focus(f);
     this.dsp.postMessage({ type: 'params', p: {
       f, mode: S.mode, lo: S.lo, hi: S.hi, pitch: S.pitch, agc: S.agc, sql: S.sql, sqlDb: S.sqlDb, vol: 0, nb: S.nb, nr: S.nr, nrLevel: S.nrLevel,
       notch: S.notch, notchHz: S.notchHz, bc: S.bc, deemph: S.deemph, rtlGain: S.gain, audio: this.listeners_ > 0, scMid: f, scSpan: 200e3 } });
   }
-  changed() { this.push(); this.save(); this.emit('state'); }
+  changed() { this.own = true; this.by = ''; this.push(); this.save(); this.emit('state'); }
   filter(fil) {
     const S = this.S; S.fil = fil; S.shift = 0;
     switch (S.mode) {
@@ -249,6 +251,21 @@ class Radio extends EventEmitter {
     });
   }
 
+  /* ---------------------------------------------------------------- a console: it has its own sound processing and window */
+  panel(v, by) {
+    const S = this.S, src = this.src, num = (x, a, b) => typeof x === 'number' && x >= a && x <= b, keys = Object.keys(v); if (!keys.length) return;
+    if (!src || src.kind !== 'rtl') no('The dongle is not in use here.');
+    this.seekStop(); this.own = false; this.by = by;
+    if (num(v.rate, 225001, 3200000) && (v.rate <= 300000 || v.rate > 900000) && v.rate !== S.rate) { S.rate = Math.round(v.rate); src.set('rate', S.rate); }
+    if (v.gain === null || num(v.gain, 0, 50)) { S.gain = v.gain; src.set('gain', v.gain); }
+    if (num(v.ppm, -200, 200) && Math.round(v.ppm) !== S.ppm) { S.ppm = Math.round(v.ppm); src.set('ppm', S.ppm); }
+    if (typeof v.bias === 'boolean' && v.bias !== S.bias) { S.bias = v.bias; src.set('bias', v.bias); }
+    if (typeof v.direct === 'boolean' && v.direct !== src.s.direct) src.set('direct', v.direct);
+    if (num(v.f, 10, 3e6) && MODES[v.mode] && num(v.lo, 0, 2e5) && num(v.hi, 1, 2e5)) Object.assign(S, { f: round(v.f), mode: v.mode, lo: v.lo, hi: v.hi, fil: [0, 1, 2].includes(v.fil) ? v.fil : 1, cwW: num(v.cwW, 10, 5000) ? v.cwW : 500, shift: num(v.shift, -5000, 5000) ? v.shift : 0 });
+    if (num(v.center, 1e5, 1766e6)) src.tune(Math.round(v.center));
+    this.push(); this.save(); this.emit('state');
+  }
+
   /* ---------------------------------------------------------------- texts */
   width() { const b = this.bw(); return b >= 1000 ? round(b / 1000) + ' kHz' : Math.round(b) + ' Hz'; }
   band() { let best = null; for (const b of BANDS) if (this.S.f >= b.a && this.S.f <= b.b && (!best || b.b - b.a < best.b - best.a)) best = b; return best; }
@@ -261,7 +278,9 @@ class Radio extends EventEmitter {
   reception() { const s = this.src; return !s ? 'the source is off (source rtl)' : s.state === 'open' ? (s.kind === 'sim' ? 'simulator' : 'RTL-SDR, ' + s.rate / 1e6 + ' MS/s') : s.state === 'opening' ? 'opening the dongle ...' : s.problem || 'the source is off'; }
   state() {
     const S = this.S;
-    return { f: S.f, freq: fmt(S.f), mode: S.mode, modeName: MODES[S.mode], width: this.width(), bw: this.bw(), name: this.name(), band: (this.band() || {}).n || '', step: round(this.step()), sql: S.sql ? S.sqlDb : null, gain: S.gain, nr: S.nr ? Math.round(S.nrLevel * 15) : 0,
+    return { by: this.by, lo: S.lo, hi: S.hi, fil: S.fil, cwW: S.cwW, shift: S.shift, center: this.src ? this.src.center : 0, rate: this.src ? this.src.rate : S.rate, ppm: S.ppm, bias: S.bias, direct: !!(this.src && this.src.s && this.src.s.direct), v4: !!(this.src && this.src.v4),
+      tuner: this.src && this.src.v4 ? 'R828D (RTL-SDR Blog V4)' : { 1: 'E4000', 2: 'FC0012', 3: 'FC0013', 4: 'FC2580' }[this.src && this.src.tuner] || 'R820T/R820T2',
+      f: S.f, freq: fmt(S.f), mode: S.mode, modeName: MODES[S.mode], width: this.width(), bw: this.bw(), name: this.name(), band: (this.band() || {}).n || '', step: round(this.step()), sql: S.sql ? S.sqlDb : null, gain: S.gain, nr: S.nr ? Math.round(S.nrLevel * 15) : 0,
       source: S.source, open: !!this.src && this.src.state === 'open', reception: this.reception(), seeking: !!this.seeking };
   }
   async status() {
@@ -305,14 +324,14 @@ class Radio extends EventEmitter {
     const f = parseFreq(line); if (f) { this.tune(f, autoMode(f)); return this.where(); }
     const m = /^([+-])\s?(\d{0,4})$/.exec(line); if (m) return this.command((m[1] === '+' ? 'up ' : 'down ') + (m[2] || 1), client);
     const k = line.indexOf(' '), cmd = (k < 0 ? line : line.slice(0, k)).toLowerCase(), arg = k < 0 ? '' : line.slice(k + 1), low = arg.toLowerCase(), S = this.S;
-    const set = (o, text) => { Object.assign(S, o); this.changed(); return text; };
+    const set = (o, text) => { Object.assign(S, o); this.changed(); return typeof text === 'function' ? text() : text; };
     const num = (a, b, text) => { const v = +low.replace(',', '.'); if (low === '' || !(v >= a && v <= b)) no(text); return v; };
     switch (cmd) {
       case 'help': case '?': return HELP;
       case 'status': return this.status();
       case 'tune': case 'f': { const v = parseFreq(arg); if (!v) no('Give a frequency, for example: tune 100.1'); this.tune(v, autoMode(v)); return this.where(); }
       case 'up': case 'down': { const n = arg ? num(1, 9999, 'How many steps? Example: up 5') : 1; this.tune(this.move(Math.round(n) * (cmd === 'up' ? 1 : -1))); return this.where(); }
-      case 'step': return low === 'auto' ? set({ step: 0 }, 'Step automatic') : set({ step: num(0.01, 10000, 'Give the step in kHz, for example: step 12.5') }, 'Step ' + S.step + ' kHz');
+      case 'step': return low === 'auto' ? set({ step: 0 }, 'Step automatic') : set({ step: num(0.01, 10000, 'Give the step in kHz, for example: step 12.5') }, () => 'Step ' + S.step + ' kHz');
       case 'mode': { const v = low === 'auto' ? autoMode(S.f) : low.replace('-', ''); if (!MODES[v]) no('Modes: am fm wfm usb lsb cw cwr auto'); S.mode = v; this.filter(1); this.changed(); return this.where(); }
       case 'width': {
         if (low === 'auto') return this.autoWidth();
@@ -324,7 +343,7 @@ class Radio extends EventEmitter {
         }
         this.changed(); return 'Width ' + this.width();
       }
-      case 'squelch': case 'sql': return low === 'off' ? set({ sql: false }, 'Squelch off') : set({ sqlDb: num(1, 60, 'Give 1 to 60 dB, or: squelch off'), sql: true }, 'Squelch ' + S.sqlDb + ' dB above the noise');
+      case 'squelch': case 'sql': return low === 'off' ? set({ sql: false }, 'Squelch off') : set({ sqlDb: num(1, 60, 'Give 1 to 60 dB, or: squelch off'), sql: true }, () => 'Squelch ' + S.sqlDb + ' dB above the noise');
       case 'gain': {
         const v = low === 'auto' ? null : num(0, 50, 'Give 0 to 49.6 dB, or: gain auto'), g = v == null ? null : GAINS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
         S.gain = g; if (this.src) this.src.set('gain', g); return set({}, 'Gain ' + (g == null ? 'automatic' : g + ' dB'));

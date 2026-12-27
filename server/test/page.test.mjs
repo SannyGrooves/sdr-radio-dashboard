@@ -17,7 +17,7 @@ try {
   const args = { baseURL: `http://raspberrypi.local:${PORT}/` }; b2 = await chromium.launch({ ...(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {}), args: ['--host-resolver-rules=MAP raspberrypi.local 127.0.0.1', '--no-proxy-server'] });
   const p = await b2.newPage({ ...args, viewport: { width: 1200, height: 760 }, deviceScaleFactor: shots ? 2 : 1 }); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errs.push(m.text()); });
   const type = async t => { await p.fill('#in', t); await p.press('#in', 'Enter'); }, freq = (t, ms = 5000) => p.waitForFunction(t => document.querySelector('#freq').textContent === t, t, { timeout: ms });
-  await p.goto('/'); assert.equal(await p.evaluate(() => isSecureContext), false); await p.waitForSelector('#link.ok'); ok('page over plain http');
+  await p.goto('/cli'); assert.equal(await p.evaluate(() => isSecureContext), false); await p.waitForSelector('#link.ok'); ok('page over plain http');
   await type('100.3'); await freq('100.300 MHz'); await type('listen');
   await p.waitForFunction(() => SND.ready, null, { timeout: 8000 });
   const heard = await p.evaluate(async () => { const an = SND.ctx.createAnalyser(); an.fftSize = 8192; SND.node.connect(an); SND.under = 0; await new Promise(r => setTimeout(r, 5000)); const d = new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(d); let k = 0; d.forEach((v, i) => { if (v > d[k]) k = i; }); return { hz: k * SND.ctx.sampleRate / 8192, db: d[k], under: SND.under, store: SND.n / RATE }; });

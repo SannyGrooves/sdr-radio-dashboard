@@ -7,7 +7,7 @@ header{flex:none;padding:10px max(14px,env(safe-area-inset-left)) 0;background:v
 #freq{font-size:clamp(22px,6.5vw,34px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 #mode{color:var(--acc);flex:1;min-width:0}#mode span{white-space:nowrap;display:inline-block;margin-right:.6em}
 #line2{justify-content:space-between;color:var(--dim);font-size:13px;min-height:20px}
-#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
+#line2 a{color:var(--acc)}#name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
 #link{text-align:right}#link.ok{color:var(--ok)}#link.bad{color:var(--warn)}
 #smeter{position:relative;height:18px;margin:6px 0;background:#1d2030;border-radius:3px;overflow:hidden;font-size:12px;line-height:18px}
 #smeter i{position:absolute;inset:0;background:#1f6b3a;transform-origin:left;transform:scaleX(0);transition:transform .15s linear}

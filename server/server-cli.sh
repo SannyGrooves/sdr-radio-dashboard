@@ -86,7 +86,7 @@ log() {
   else tail -n 40 "$@" "$LOG"; fi
 }
 address() {
-  local a; echo "Open in a browser on any device in your network:"
+  local a; echo "Open in a browser on any device in your network (add /cli for the command line):"
   if systemctl is-active -q avahi-daemon 2>/dev/null; then echo "  http://$(hostname).local:$(port)"; fi
   for a in $(hostname -I 2>/dev/null); do case "$a" in 172.17.*|*:*) ;; *) echo "  http://$a:$(port)" ;; esac; done
 }
@@ -94,7 +94,7 @@ address() {
 # ---------------------------------------------------------------- the radio
 # prints the answer; 1 = refused by the radio, 2 = no server
 radio() {
-  local r; r="$(curl -s --noproxy '*' --max-time 70 -H "X-SDR-CLI: ssh$$" --data-binary "$1" "http://127.0.0.1:$(port)/cmd")" || return 2
+  local r; r="$(curl -s --noproxy '*' --max-time 70 -H "X-SDR-CLI: ssh" --data-binary "$1" "http://127.0.0.1:$(port)/cmd")" || return 2
   printf '%s' "$r" | node -e 'let t="";process.stdin.on("data",d=>t+=d).on("end",()=>{let r;try{r=JSON.parse(t)}catch(e){process.exit(2)}if(r.text)console.log(r.text);process.exit(r.ok?0:1)})'
 }
 prompt() {
