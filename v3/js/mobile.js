@@ -8,7 +8,7 @@
 const REGIONS = {
   scherm: { x: 279, y: 36, w: 468, h: 272 },   // the colour TFT with its soft keys
   links: { x: 0, y: 40, w: 262, h: 330 },      // POWER, LOCAL, P.LOCK, TIMER, PHONES, SCAN / PRIO, DIAL A, DIAL B
-  rechts: { x: 762, y: 30, w: 284, h: 396 },   // DIAL C, GRP / V/M / MW, LOCK, M-CH DIAL, main dial
+  rechts: { x: 762, y: 30, w: 284, h: 396 },   // DIAL C, NEXT/PREV GROUP, RECALL, SAVE, LOCK, M-CH DIAL, main dial
   all: { x: 0, y: 0, w: RIG_W, h: RIG_H }
 };
 const COMPACT_BELOW = 900, PHONE_BELOW = 600;
