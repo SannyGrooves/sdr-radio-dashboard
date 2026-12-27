@@ -1,0 +1,4 @@
+# RTL-SDR dongles (RTL2832U): the user who is logged in at this computer may open them, so the browser can too.
+# Installed by the SDR console installer. The number must stay below 73: 73-seat-late.rules handles uaccess.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0bda", ATTR{idProduct}=="2832", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0bda", ATTR{idProduct}=="2838", TAG+="uaccess"

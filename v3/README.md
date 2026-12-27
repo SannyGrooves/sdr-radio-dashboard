@@ -13,6 +13,8 @@ Instellingen worden alleen in `localStorage` van de browser bewaard, geheugens o
 
 ### Starten
 
+**Automatisch installeren (Windows, macOS, Ubuntu, NixOS):** zie [`installers/`](../installers/README.md).
+
 **macOS, met één opdracht:** plak dit in Terminal. Het kloont de repo, installeert, start de console en houdt een
 menu open (later opnieuw: `sdr-console`). Alleen `/usr/local/bin/sdr-console` wordt als beheerder geplaatst.
 
@@ -149,6 +151,8 @@ no build step, no CDN; the local web server serves files and writes the event lo
 Settings are stored only in the browser's `localStorage`, memories also in `.run/stations.json`. The user interface is in Dutch.
 
 ### Running
+
+**Automatic installers (Windows, macOS, Ubuntu, NixOS):** see [`installers/`](../installers/README.md).
 
 **macOS, one command:** paste this in Terminal. It clones the repo, installs, starts the console and keeps a menu
 open (again later: `sdr-console`). Only `/usr/local/bin/sdr-console` is placed as administrator.

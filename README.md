@@ -14,7 +14,7 @@ The current version is in [`v3/`](v3/). Full Dutch manual: [`v3/handleiding.html
 technical notes: [`v3/README.md`](v3/README.md).
 
 **Contents:** [Features](#features) · [Screenshots](#screenshots) · [What you need](#what-you-need) ·
-Install on [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe), [Windows](#windows-10--11),
+[Automatic installers](#automatic-installers) · Install by hand on [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe), [Windows](#windows-10--11),
 [Linux](#linux-ubuntu-debian-fedora-arch-) or [Android](#android) · [Using the console](#using-the-console) ·
 [Better reception](#better-reception) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) ·
 [How it works](#how-it-works) · [Limitations](#limitations) · [Testing](#testing) · [Privacy and security](#privacy-and-security)
@@ -43,7 +43,7 @@ Install on [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-
 - **SAVE** and **RECALL** keys. Stored stations are kept automatically, also after the server stops.
 
 **Running it**
-- Starts with one command or a double-click on macOS, Windows and Linux; the `sdr-console` command on macOS and Windows.
+- Starts with one command or a double-click on macOS, Windows and Linux; the `sdr-console` command on macOS, Windows and, with the [installer](#automatic-installers), Linux.
 - Can [start when you log in](#start-the-server-when-you-log-in).
 - **[Sound check](#no-sound)** that says why it is silent, and an [event log](#event-log) for finding problems afterwards.
 - Recovers by itself when the dongle drops out or the signal processing hangs.
@@ -123,6 +123,32 @@ Pick a group, then a frequency; the mode follows. The [manual](v3/handleiding.ht
 
 Because WebUSB only works on `https://` or `http://localhost`, always open the console through the
 small local web server described below, not by double-clicking `index.html`.
+
+---
+
+## Automatic installers
+
+One line per system. It installs what is missing, sets up the dongle, adds the `sdr-console` command and starts the console. Run it as your normal user, without `sudo`.
+
+**Windows 10 / 11**, in PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-windows.ps1 | iex
+```
+**macOS**, in Terminal:
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-mac.command)"
+```
+**Ubuntu** (also Debian and Mint):
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-ubuntu.sh)"
+```
+**NixOS**:
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-nixos.sh)"
+```
+
+Downloaded the repo already? Double-click `installers\install-windows.bat` or `installers/install-mac.command`. What each installer does, its options and how to
+remove the console: [`installers/README.md`](installers/README.md). The chapters below describe the same steps by hand.
 
 ---
 
@@ -489,7 +515,8 @@ The server then runs in the background after every login, without opening a brow
 |---|---|---|---|
 | macOS (installed with Option A or B) | `sdr-console`, then `s` | `s` again | System Settings › General › Login Items, as *bash* |
 | Windows | `sdr-console autostart on`, or double-click `v3\autostart-windows.bat`, then `Y` | `sdr-console autostart off`, or the same, then `N` | Task Manager › Startup apps |
-| Linux | `sh v3/start-linux.sh autostart` | `sh v3/start-linux.sh noautostart` | Startup Applications / Autostart of your desktop |
+| Linux (Ubuntu or NixOS installer) | `sdr-console autostart on` | `sdr-console autostart off` | Startup Applications / Autostart of your desktop |
+| Linux (by hand) | `sh v3/start-linux.sh autostart` | `sh v3/start-linux.sh noautostart` | Startup Applications / Autostart of your desktop |
 
 Without a menu: `sdr-console autostart on` or `off` (Mac and Windows). On Windows and Linux, switch it on
 again after you move the `v3` folder. On Linux it needs a desktop
@@ -505,9 +532,10 @@ For finding out afterwards why the sound stuttered, stopped, or the dongle dropp
 |---|---|---|
 | macOS | `sdr-console start log` | `sdr-console log stop` |
 | Windows | `sdr-console start log` | `sdr-console log stop` |
-| Linux | `sh v3/start-linux.sh log` | `sh v3/start-linux.sh nolog` |
+| Linux (Ubuntu or NixOS installer) | `sdr-console start log` | `sdr-console log stop` |
+| Linux (by hand) | `sh v3/start-linux.sh log` | `sh v3/start-linux.sh nolog` |
 
-The log is `.run/console.log` in the console's folder (macOS install: `~/Applications/SDR-Console/.run/console.log`).
+The log is `.run/console.log` in the console's folder (macOS install: `~/Applications/SDR-Console/.run/console.log`; Linux install: `~/.local/share/sdr-console/data/console.log`).
 It records USB connections, drops and errors, sound interruptions, page freezes, script errors and a status line every
 10 seconds. It works on a console that is already open, and then includes what happened since that page was loaded. It
 stays on after a restart; above 5 MB the old part moves to `console.log.1`. The file never leaves your computer by
@@ -590,7 +618,7 @@ The source files are listed in [`v3/README.md`](v3/README.md).
 ## Testing
 
 GitHub Actions opens the real console in Chrome on Linux, Windows and macOS for every pull request and every change of `main`, through the real start scripts
-and server. Only the dongle is replaced by a fake one, which also imitates faults. Other tests cover the Mac installer, the Windows
+and server. Only the dongle is replaced by a fake one, which also imitates faults. Other tests cover the installers, the Windows
 command and starting at login. Problems with real USB drivers don't show up in these tests.
 
 To run the main test yourself, start the server with the [event log](#event-log) on, because that is tested too. Then, in the repo folder:
@@ -624,6 +652,6 @@ node v3/test/smoke.mjs http://localhost:8765/index.html
 ### Nederlands (kort)
 
 Webconsole in de stijl van de Icom IC-R8600: echte ontvangst met een RTL-SDR-dongle via WebUSB in
-Chrome/Edge, of een simulatie zonder dongle. Mac: plak de regel onder [macOS, Option A](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) in Terminal, of dubbelklik `v3/start-mac.command`. Windows:
+Chrome/Edge, of een simulatie zonder dongle. De snelste manier is de [automatische installer](#automatic-installers) voor Windows, macOS, Ubuntu of NixOS. Met de hand: Mac: plak de regel onder [macOS, Option A](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) in Terminal, of dubbelklik `v3/start-mac.command`. Windows:
 dubbelklik `v3/start-windows.bat`. Linux: `sh v3/start-linux.sh`. Driverstappen (Zadig, Linux, macOS, Android) en alle bediening
 staan in [`v3/handleiding.html`](v3/handleiding.html).
