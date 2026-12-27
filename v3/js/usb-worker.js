@@ -12,7 +12,7 @@ if (/[?&]mock=/.test(self.location.search)) importScripts('../test/mock-usb.js')
 importScripts('source-sim.js', 'source-rtl.js');
 
 const R = new RtlSource();
-const snap = () => ({ state: R.state, rate: R.rate, center: R.center, tunerName: R.tunerName, v4: R.v4 });
+const snap = () => ({ state: R.state, rate: R.rate, center: R.center, tunerName: R.tunerName, v4: R.v4, locked: R.locked });
 const packErr = e => ({ name: e && e.name || 'Error', message: String(e && e.message || e), stage: e && e.stage, type: e && e.type,
   cause: e && e.cause ? String(e.cause.message || e.cause) : undefined });
 for (const ev of ['tuned', 'lost', 'error', 'stats']) R.on(ev, a => self.postMessage({ ev, arg: ev === 'error' ? packErr(a) : a, st: snap() }));

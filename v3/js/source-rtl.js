@@ -199,6 +199,7 @@ class RtlSource extends Emitter {
         while (this.isOpen() && this.want !== this.center) {
           const c2 = this.want;
           await this.ctl(() => this.rtl.setCenterFrequency(c2), 3000, 'setCenterFrequency');
+          this.locked = this.rtl.directSampling !== this.lib.DirectSampling.Off || this.rtl.tuner.hasPllLock !== false;      // the driver does not report this as an error
           this.center = c2; this.skip = this.inFlightNow + 1;     // samples already in flight are from the old frequency
           this.emit('tuned', c2);
         }
@@ -244,7 +245,7 @@ class RtlUsb extends RtlSource {
   call(op, args, transfer) {
     return new Promise((res, rej) => { const id = ++this.callId; this.calls.set(id, { res, rej }); this.w.postMessage({ id, op, args: args || [] }, transfer || []); });
   }
-  sync(st) { if (st && this.remote) { this.rate = st.rate; this.center = st.center; this.tunerName = st.tunerName; this.v4 = st.v4; if (st.state !== 'opening') this.state = st.state; } }
+  sync(st) { if (st && this.remote) { this.rate = st.rate; this.center = st.center; this.tunerName = st.tunerName; this.v4 = st.v4; this.locked = st.locked; if (st.state !== 'opening') this.state = st.state; } }
   onMsg(m) {
     if (m.log) { LOG.add(m.log, 'USB-worker:', ...m.args); return; }
     if (m.id) {

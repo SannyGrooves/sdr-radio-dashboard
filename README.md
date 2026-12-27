@@ -26,6 +26,8 @@ technical notes: [`v3/README.md`](v3/README.md).
 
 **Finding stations**
 - **SCAN** goes to the next signal on every press, and picks the filter width and the usual modulation by itself.
+- **Antenna detector** (*antenne freq detector*) scans the whole tuner range once, shows on which frequencies your antenna
+  receives something, and exports the table as CSV.
 - **[Autoscan](#autoscan)** keeps searching for hours and stores every station it finds.
 - **[Preset browser](#preset-browser)** with about 15,000 stations, plus a list you load yourself.
 - **[208 presets in 10 groups](#presets)**: military, Dutch air bases, baby monitors and licence-free radios.
