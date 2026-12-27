@@ -4,7 +4,8 @@ A browser console styled after the Icom IC-R8600 receiver. It receives **real si
 RTL-SDR USB dongle** over WebUSB (Chrome / Edge), or runs as a **simulator** with about 1,100
 synthetic stations from 10 kHz to 3 GHz when no dongle is connected.
 Static HTML/CSS/JS: no build step, no CDN, no account, and no data leaves your computer.
-The user interface is in Dutch.
+The user interface is in Dutch. It runs on **Windows, macOS and Linux**, and on a **Raspberry Pi** that serves the radio to
+every device in your home network.
 
 <p align="center">
   <img src="v3/img/doc/rtl.webp" alt="The console with an RTL-SDR connected: IC-R8600 faceplate, live TFT screen and the IQ window" width="820">
@@ -13,9 +14,9 @@ The user interface is in Dutch.
 The current version is in [`v3/`](v3/). Full Dutch manual: [`v3/handleiding.html`](v3/handleiding.html) ·
 technical notes: [`v3/README.md`](v3/README.md).
 
-**Contents:** [Features](#features) · [Screenshots](#screenshots) · [What you need](#what-you-need) ·
-[Automatic installers](#automatic-installers) · Install by hand on [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe), [Windows](#windows-10--11),
-[Linux](#linux-ubuntu-debian-fedora-arch-) or [Android](#android) · [Using the console](#using-the-console) ·
+**Contents:** [Features](#features) · [Screenshots](#screenshots) · [Settings](#settings) · [What you need](#what-you-need) ·
+[Installation](#installation): [Raspberry Pi](#raspberry-pi), [Windows](#windows-10--11), [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe),
+[Linux](#linux-ubuntu-debian-fedora-arch-), [Android](#android) · [Using the console](#using-the-console) ·
 [Better reception](#better-reception) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) ·
 [How it works](#how-it-works) · [Limitations](#limitations) · [Testing](#testing) · [Privacy and security](#privacy-and-security)
 
@@ -32,7 +33,7 @@ technical notes: [`v3/README.md`](v3/README.md).
 
 **Finding stations**
 - **SCAN** goes to the next signal on every press, and picks the filter width and the usual modulation by itself.
-- **Antenna detector** (*antenne freq detector*) scans the whole tuner range once, shows on which frequencies your antenna
+- **[Antenna detector](#antenna-detector)** (*antenne freq detector*) scans the whole tuner range once, shows on which frequencies your antenna
   receives something, and exports the table as CSV.
 - **[Autoscan](#autoscan)** keeps searching for hours and stores every station it finds.
 - **[Preset browser](#preset-browser)** with about 15,000 stations, plus a list you load yourself.
@@ -43,7 +44,8 @@ technical notes: [`v3/README.md`](v3/README.md).
 - **SAVE** and **RECALL** keys. Stored stations are kept automatically, also after the server stops.
 
 **Running it**
-- Starts with one command or a double-click on macOS, Windows and Linux; the `sdr-console` command on macOS, Windows and, with the [installer](#automatic-installers), Linux.
+- Starts with one command or a double-click on macOS, Windows and Linux; the `sdr-console` command on macOS, Windows and, with the [installer](#installation), Linux.
+- **[Raspberry Pi server](#raspberry-pi)**: the dongle is in the Pi, and you listen on any computer, tablet or phone at home, or type commands over SSH.
 - Can [start when you log in](#start-the-server-when-you-log-in).
 - **[Sound check](#no-sound)** that says why it is silent, and an [event log](#event-log) for finding problems afterwards.
 - Recovers by itself when the dongle drops out or the signal processing hangs.
@@ -61,6 +63,21 @@ These were made with the simulation and with the built-in fake dongle, so the si
 
 Start it with **Autoscan** at the top or the <kbd>A</kbd> key. It keeps scanning the current band, or all bands with *Alle banden*, until
 you press **Stoppen**. Each station is stored once, right when it is found, in the group *scanned signals*, and is green in the waterfall.
+
+### Antenna detector
+
+Shows what your antenna receives. Connect the dongle, click **antenne freq detector** at the top and then **Start scan**. It goes through the
+whole range of the dongle once, in about 7 minutes; there is no sound meanwhile.
+
+| | |
+|---|---|
+| <img src="v3/img/doc/antenne-start.webp" alt="Start window of the antenna detector with Start scan and the options" width="400"> | <img src="v3/img/doc/antenne-scan.webp" alt="Progress of the scan: frequency, signals found and time left" width="400"> |
+| **Before the scan.** *Meer opties*: your antenna, one or three rounds, how strong a signal must be, and the gain. | **During the scan.** *Scan annuleren* stops it. |
+
+<img src="v3/img/doc/antenne-tabel.webp" alt="Table Antenna Scanned freq with frequency, modulation type, signal to noise ratio, signal strength and name" width="760">
+
+Afterwards you get a table: click a frequency to listen, click a heading to sort, and give each one a name. **CSV exporteren** saves it for a
+spreadsheet, **Opslaan als …** keeps the scan in your browser.
 
 ### Preset browser
 
@@ -96,11 +113,29 @@ Pick a group, then a frequency; the mode follows. The [manual](v3/handleiding.ht
 | <img src="v3/img/doc/paneel.webp" alt="Front panel with the SAVE, RECALL, NEXT GROUP and PREV GROUP keys" width="400"> | <img src="v3/img/doc/tft.webp" alt="TFT screen in LSB with spectrum, band bar and waterfall" width="400"> |
 | **Front panel.** The keys and dials on the photo work: POWER, DIAL A (volume), DIAL B (squelch / RF gain), DIAL C (filter, shift, notch, NR), the main tuning dial, SCAN, PRIO, NEXT / PREV GROUP, RECALL, SAVE, MENU, QUICK, … | **The TFT screen.** Mode, filter, dBµ S-meter, frequency, spectrum scope and waterfall. Tap the mode, the filter, the frequency or the spectrum to change them. |
 | <img src="v3/img/doc/tft-menu.webp" alt="MENU with storing stations, autoscan and signal source" width="400"> | <img src="v3/img/doc/tft-quick.webp" alt="QUICK menu with auto filter width" width="400"> |
-| **MENU.** Storing stations, autoscan, signal source, sample rate, tuner gain, PPM correction, bias-tee, direct sampling (HF) and all receiver and scope settings. | **QUICK.** The settings you use most, including *Auto filterbreedte* (auto filter width), tuning step, AGC, noise reduction and squelch. |
+| **MENU.** All settings, see [Settings](#settings). | **QUICK.** The settings you use most, including *Auto filterbreedte* (auto filter width), tuning step, AGC, noise reduction and squelch. |
 | <img src="v3/img/doc/tft-function.webp" alt="FUNCTION screen with tiles" width="400"> | <img src="v3/img/doc/tft-p2.webp" alt="Soft-key page 2 with P.AMP/ATT" width="400"> |
 | **FUNCTION.** Tap a tile to switch AGC, NB, NR, notch, squelch, tuning step, RF gain, de-emphasis or audio output. | **Soft keys** in four pages: SPAN, HOLD, CENT/FIX, EXPD/SET · MODE, FIL, TS, P.AMP/ATT · NB, NR, NOTCH, AGC · REF, SPEED, colour, CLR WF. |
 | <img src="v3/img/doc/verbinden.webp" alt="Connect card: Verbind RTL-SDR or Simulatie gebruiken" width="400"> | <img src="v3/img/doc/compact.webp" alt="Compact layout on a phone" width="190"> |
 | **Connect card** on start: *Verbind RTL-SDR* (connect the dongle) or *Simulatie gebruiken* (simulation). The browser only asks for USB access when you click. | **Phones and tablets** (below 900 px) get a compact touch layout with a quick bar and the panel in sections. |
+
+---
+
+## Settings
+
+Press **MENU** under the screen. Choose a line with ▲ ▼ and change it with ◀ ▶, by tapping, or with the arrow keys. Settings are kept in your
+browser. Two go back at every start: *Bias-T* to off, and *Zenders bewaren* to on.
+
+| | |
+|---|---|
+| <img src="v3/img/doc/tft-menu.webp" alt="MENU, section GEHEUGEN" width="400"> | <img src="v3/img/doc/menu-bron.webp" alt="MENU, section BRON: signal source, dongle, tuner and range" width="400"> |
+| **GEHEUGEN (memory).** Keep stored stations, start autoscan, and let it scan the current band or all bands. | **BRON (source).** Dongle or simulation, the dongle and tuner that were found, and their range. |
+| <img src="v3/img/doc/menu-bron2.webp" alt="MENU, section BRON: sample rate, gain, PPM, bias-tee and direct sampling" width="400"> | <img src="v3/img/doc/menu-ontvanger.webp" alt="MENU, section ONTVANGER: filter width, step, AGC, NB and NR" width="400"> |
+| **BRON, settings of the dongle.** Sample rate, tuner gain, PPM correction, *Bias-T*, *Direct sampling HF* (shortwave with a V3), offset tuning and USB transfers. | **ONTVANGER (receiver).** Auto filter width, modulation while scanning, tuning step, AGC, noise blanker and noise reduction. |
+| <img src="v3/img/doc/menu-ontvanger2.webp" alt="MENU, section ONTVANGER: notch, squelch, CW pitch, de-emphasis and audio output" width="400"> | <img src="v3/img/doc/menu-scope.webp" alt="MENU, section SCOPE" width="400"> |
+| **ONTVANGER, continued.** Notch, beat cancel, squelch, CW tone, de-emphasis, digital voice system (simulation) and left, right or both speakers. | **SCOPE.** Colours, waterfall speed, reference level, dynamic range, averaging, and the names in the waterfall. |
+| <img src="v3/img/doc/menu-overig.webp" alt="MENU, section OVERIG" width="400"> | <img src="v3/img/doc/frequentie.webp" alt="Window Frequentie invoeren with examples of what you can type" width="400"> |
+| **OVERIG (other).** Local time or UTC, keyboard shortcuts, key beep, the overlay for aligning the panel, and back to the default settings. | **Typing a frequency.** Tap the frequency on the screen, or press <kbd>g</kbd>. |
 
 ---
 
@@ -124,42 +159,209 @@ Pick a group, then a frequency; the mode follows. The [manual](v3/handleiding.ht
 Because WebUSB only works on `https://` or `http://localhost`, always open the console through the
 small local web server described below, not by double-clicking `index.html`.
 
+With a [Raspberry Pi](#raspberry-pi) as the server, only the Pi needs the dongle and the software. The devices you listen on need just a browser.
+
 ---
 
-## Automatic installers
+<a id="automatic-installers"></a>
+## Installation
 
-One line per system. It installs what is missing, sets up the dongle, adds the `sdr-console` command and starts the console. Run it as your normal user, without `sudo`.
+| Your system | The dongle is in | Install with | You open the console with |
+|---|---|---|---|
+| [Raspberry Pi](#raspberry-pi) | the Pi | one line over SSH | `http://raspberrypi.local:8080`, on any device at home |
+| [Windows 10 / 11](#windows-10--11) | the PC | one line in PowerShell, or a double-click | the shortcut *SDR Console* |
+| [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) | the Mac | one line in Terminal, or a double-click | `sdr-console` in Terminal |
+| [Ubuntu, Debian, Mint](#linux-ubuntu-debian-fedora-arch-) | the PC | one line in a terminal | *SDR Console* in the applications menu |
+| [NixOS](#nixos) | the PC | one line in a terminal | *SDR Console* in the applications menu |
+| [Other Linux](#by-hand-on-any-linux) | the PC | by hand | `sh v3/start-linux.sh` |
+| [Android](#android) | the phone | nothing to install | an `https://` address |
 
-**Windows 10 / 11**, in PowerShell:
-```powershell
-irm https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-windows.ps1 | iex
-```
-**macOS**, in Terminal:
+The installers add what is missing and start the console. Run them as your normal user, without `sudo`, and run the same line again to update. Your
+stored stations are kept. Options, folders and how to remove the console: [`installers/README.md`](installers/README.md).
+
+The installer pictures below show real output of our automatic tests, run without a dongle and without questions (`--yes`), from a downloaded copy of the repo.
+The Raspberry Pi one ran on an ARM computer with Ubuntu. User names, computer names, folders and addresses were replaced by examples.
+
+---
+
+## Raspberry Pi
+
+The dongle is in the Pi, and the Pi sends the radio to every device in your home network. You get the same console in the browser, and a command
+line in the browser or over SSH.
+
+<img src="v3/img/doc/pi-console.webp" alt="The console in a browser, receiving from the dongle in the Raspberry Pi" width="760">
+
+> **Not yet tried on a real Pi with a real dongle.** It is tested with a fake dongle, on ARM computers with Debian 12 and 13, the systems under
+> Raspberry Pi OS. Please report what you find.
+
+**You need** a Raspberry Pi 3, 4, 5 or Zero 2 W, a memory card of 16 GB or more, a good power supply, preferably a network cable, and the RTL-SDR dongle.
+An RTL-SDR Blog V4 needs Raspberry Pi OS based on Debian 13 (trixie) or newer; for other dongles Debian 12 is enough.
+
+### 1. Put Raspberry Pi OS on the card
+
+Do this on your normal computer with [Raspberry Pi Imager](https://www.raspberrypi.com/software/). **It erases the whole card.**
+
+| | |
+|---|---|
+| <img src="v3/img/doc/pi-imager-device.webp" alt="Raspberry Pi Imager, choosing the Raspberry Pi model" width="400"> | <img src="v3/img/doc/pi-imager-ssh.webp" alt="Raspberry Pi Imager, SSH authentication with the switch Enable SSH" width="400"> |
+| **Device:** your model. **OS:** *Raspberry Pi OS (other)* › *Raspberry Pi OS Lite (64-bit)*. **Storage:** your card. | **Customisation:** hostname `raspberrypi`, your own user name and password (the examples below use `pi`), Wi-Fi if you don't use a cable, and under *Remote access* switch on **Enable SSH** with a password. |
+
+### 2. Connect it
+
+| | |
+|---|---|
+| <img src="v3/img/doc/pi-sd-card.webp" alt="Sliding the memory card into a Raspberry Pi" width="400"> | <img src="v3/img/doc/pi-network-cable.webp" alt="Plugging a network cable into a Raspberry Pi" width="400"> |
+| Put the card in the Pi. | Connect the network cable and the dongle with its antenna, and the power last. |
+
+Wait a few minutes: the first start takes longer.
+
+### 3. Install the radio
+
+On your computer, open Terminal (Mac, Linux) or PowerShell (Windows) and log in to the Pi:
+
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-mac.command)"
-```
-**Ubuntu** (also Debian and Mint):
-```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-ubuntu.sh)"
-```
-**NixOS**:
-```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-nixos.sh)"
+ssh pi@raspberrypi.local
 ```
 
-**Raspberry Pi** with the dongle in the Pi, and the radio on every device in your network through the browser or SSH: see [`server/README.md`](server/README.md).
+Then paste this line:
+
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-raspberry-pi.sh)"
 ```
 
-Downloaded the repo already? Double-click `installers\install-windows.bat` or `installers/install-mac.command`. What each installer does, its options and how to
-remove the console: [`installers/README.md`](installers/README.md). The chapters below describe the same steps by hand.
+<img src="v3/img/doc/install-raspberry-pi.webp" alt="Output of the Raspberry Pi installer: packages, dongle, service, starting, and the addresses to open" width="760">
+
+It installs `nodejs`, `rtl-sdr`, `curl` and `avahi-daemon`, keeps the TV driver away from the dongle, and adds the service `sdr-server`. The radio then starts
+with the Pi and keeps running when you close SSH.
+
+### 4. Listen
+
+| In the browser | On a phone |
+|---|---|
+| <img src="v3/img/doc/pi-cli.webp" alt="Command line in the browser with spectrum, waterfall and the commands listen, find and status" width="520"> | <img src="v3/img/doc/pi-phone.webp" alt="The console from the Raspberry Pi on a phone" width="220"> |
+| `http://raspberrypi.local:8080/cli`: command line with sound, spectrum and waterfall. Uses little data, so it suits weak Wi-Fi. | `http://raspberrypi.local:8080`: the console. Click **Verbind RTL-SDR**; that is now the dongle in the Pi. |
+
+Name not found? Use the IP address that the installer shows. Type `http://`, not `https://`. The Pi reads the dongle, so the browser needs no WebUSB. We tested in
+Chrome only.
+
+| On the Pi, over SSH | What it does |
+|---|---|
+| `server-cli.sh` | command line of the radio; `quit` leaves it, the radio goes on |
+| `server-cli.sh tune 100.1` | one command at once |
+| `server-cli.sh status` / `address` | what it receives / the addresses for the browser |
+| `server-cli.sh start` / `stop` / `restart` | the server |
+| `server-cli.sh password` | ask for a password in the browser |
+| `server-cli.sh doctor` / `log` | find problems, for example with the dongle |
+| `server-cli.sh update` / `uninstall` | newest version / remove it; your stations stay |
+
+**Good to know**
+
+- **There is one receiver.** When one device tunes, the others follow. During a scan or the antenna detector on one device, the others lose the signal.
+- **Everyone on your home network can operate it**, until you set a password. Don't open its port in your router; from outside, use a VPN or an SSH tunnel.
+- **Network:** an open console uses about 33 Mbit/s at 2.048 MS/s and 16 Mbit/s at 1.024 MS/s, the command line 0.5 Mbit/s. Use a cable if you can.
+
+All commands of the radio: [`server/README.md`](server/README.md).
+
+---
+
+## Windows 10 / 11
+
+### Automatic installer
+
+1. Plug in the dongle.
+2. Open **PowerShell** from the Start menu, paste this line and press Enter:
+   ```powershell
+   irm https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-windows.ps1 | iex
+   ```
+   Downloaded the repo already? Then double-click `installers\install-windows.bat`.
+3. If the dongle still has Windows' TV driver, the installer offers to open **Zadig**. Choose *Bulk-In, Interface (Interface 0)*, check that **WinUSB** is on
+   the right of the green arrow, click **Replace Driver**, close Zadig, and unplug the dongle and plug it in again.
+4. The console opens in your browser. Click **Verbind RTL-SDR** and pick your dongle.
+
+<img src="v3/img/doc/install-windows.webp" alt="Output of the Windows installer: Python, installing, dongle, starting and finished" width="760">
+
+It installs Python for your user if it is missing, copies the console to `%LOCALAPPDATA%\Programs\SDR-Console`, and adds the command `sdr-console` and the
+shortcut *SDR Console* on the desktop and in the Start menu. No dongle plugged in yet? Run the installer once more later, for the driver.
+
+<img src="v3/img/doc/verbinden.webp" alt="Connect card: Verbind RTL-SDR or Simulatie gebruiken" width="520">
+
+### By hand on Windows
+
+1. Download the repo (**Code › Download ZIP**) and unzip it, or `git clone` it.
+2. Install Python once if you don't have it (any 3.x):
+   ```powershell
+   winget install Python.Python.3.12
+   ```
+   (or from [python.org](https://www.python.org/downloads/) or the Microsoft Store).
+3. Open the `v3` folder and double-click **`start-windows.bat`**. It starts the local server and opens Chrome or Edge.
+   The window stays open as a **command window**, with the same menu and commands as on a Mac.
+   If SmartScreen warns about the downloaded file: **More info › Run anyway**.
+4. Type `stop` to stop the server. It keeps running when you only close the window.
+
+After the first start, `sdr-console` also works in every new Command Prompt or PowerShell window:
+
+```
+sdr-console start | stop | status | open | log | doctor | fix | autostart | update | uninstall
+```
+
+| Command | What it does on Windows |
+|---|---|
+| `sdr-console` | the command window with the menu |
+| `sdr-console start` / `stop` / `restart` | start the server without a window and open Chrome or Edge / stop it / both |
+| `sdr-console status` / `open` | is it running, and where / open the console in the browser |
+| `sdr-console start log`, `log`, `log stop`, `log clear` | the [event log](#event-log): on, show, off, empty |
+| `sdr-console doctor` | check Windows, Python, browsers, files, and whether the dongle has the WinUSB driver |
+| `sdr-console fix` | remove the "downloaded from the internet" mark, make files writable, repair the command and the startup item |
+| `sdr-console autostart on` / `off` | start the server when you log in, or stop doing that |
+| `sdr-console update` | get the latest version (a git clone uses `git pull`); your stored stations are kept |
+| `sdr-console uninstall` | stop the server and remove the startup item and the command; you delete the `v3` folder yourself |
+
+The command is two small files, `sdr-console.cmd` and `sdr-console-run.ps1`, in `%LOCALAPPDATA%\Microsoft\WindowsApps`. Moved the `v3` folder? Start
+`start-windows.bat` there once, or `sdr-console.bat fix`.
+
+By hand: `python v3\tools\sdr-server.py --open`. Do not use `python -m http.server`: on some Windows PCs it sends
+JavaScript with the wrong file type, and the USB driver and smooth audio then fail to load.
+
+### WinUSB driver with Zadig
+
+Needed once, for the automatic installer and by hand. Windows loads a TV driver for the
+dongle, and the browser cannot open it until you replace it:
+
+<img src="v3/img/doc/fout-zadig.webp" alt="The console's error card with the Zadig steps" width="420" align="right">
+
+1. Plug in the dongle and download **Zadig** from [zadig.akeo.ie](https://zadig.akeo.ie/).
+2. In Zadig: **Options › List All Devices**.
+3. Choose **"Bulk-In, Interface (Interface 0)"** (not Interface 1).
+4. Select **WinUSB** as the driver and click **Replace Driver** (or **Install Driver**).
+5. Unplug the dongle, plug it back in and reload the console.
+
+If you skip this, the console shows *"Geen toegang tot de RTL-SDR"* with these same steps.
+Close other SDR programs (SDR#, SDR++, HDSDR, rtl_tcp) – only one program can use the dongle at a time.
+
+<br clear="right">
 
 ---
 
 ## macOS (Catalina 10.15, Big Sur, Monterey, Ventura, Sonoma, Sequoia, Tahoe)
 
-### Option A – one command in Terminal (recommended)
+### Automatic installer
+
+1. Open **Terminal** (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type `Terminal`, press Enter), paste this line and press Enter:
+   ```bash
+   bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-mac.command)"
+   ```
+   Downloaded the repo already? Then double-click `installers/install-mac.command`.
+2. If you have no Chrome or Edge, it offers to install Google Chrome. Safari and Firefox can only run the simulation.
+3. Plug in the dongle. No driver is needed. On Apple silicon, click **Allow** when macOS asks to connect the accessory.
+4. Click **Verbind RTL-SDR** in the console and pick your dongle.
+
+<img src="v3/img/doc/install-mac.webp" alt="Output of the macOS installer: browser, system check, installing, permissions, command, starting and done" width="760">
+
+The console goes to `~/Applications/SDR-Console`. Later, type `sdr-console` in Terminal for the menu.
+
+The options below do the same in other ways.
+
+### Option A – one command in Terminal, with administrator rights
 
 Open **Terminal** (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type `Terminal`, press Enter), paste this line and press Enter:
 
@@ -281,62 +483,32 @@ to connect**). Use a plain USB-C to USB-A adapter; an unpowered hub may not give
 
 ---
 
-## Windows 10 / 11
-
-1. Download the repo (**Code › Download ZIP**) and unzip it, or `git clone` it.
-2. Install Python once if you don't have it (any 3.x):
-   ```powershell
-   winget install Python.Python.3.12
-   ```
-   (or from [python.org](https://www.python.org/downloads/) or the Microsoft Store).
-3. Open the `v3` folder and double-click **`start-windows.bat`**. It starts the local server and opens Chrome or Edge.
-   The window stays open as a **command window**, with the same menu and commands as on a Mac.
-   If SmartScreen warns about the downloaded file: **More info › Run anyway**.
-4. Type `stop` to stop the server. It keeps running when you only close the window.
-
-After the first start, `sdr-console` also works in every new Command Prompt or PowerShell window:
-
-```
-sdr-console start | stop | status | open | log | doctor | fix | autostart | update | uninstall
-```
-
-| Command | What it does on Windows |
-|---|---|
-| `sdr-console` | the command window with the menu |
-| `sdr-console start` / `stop` / `restart` | start the server without a window and open Chrome or Edge / stop it / both |
-| `sdr-console status` / `open` | is it running, and where / open the console in the browser |
-| `sdr-console start log`, `log`, `log stop`, `log clear` | the [event log](#event-log): on, show, off, empty |
-| `sdr-console doctor` | check Windows, Python, browsers, files, and whether the dongle has the WinUSB driver |
-| `sdr-console fix` | remove the "downloaded from the internet" mark, make files writable, repair the command and the startup item |
-| `sdr-console autostart on` / `off` | start the server when you log in, or stop doing that |
-| `sdr-console update` | get the latest version (a git clone uses `git pull`); your stored stations are kept |
-| `sdr-console uninstall` | stop the server and remove the startup item and the command; you delete the `v3` folder yourself |
-
-The command is two small files, `sdr-console.cmd` and `sdr-console-run.ps1`, in `%LOCALAPPDATA%\Microsoft\WindowsApps`. Moved the `v3` folder? Start
-`start-windows.bat` there once, or `sdr-console.bat fix`.
-
-By hand: `python v3\tools\sdr-server.py --open`. Do not use `python -m http.server`: on some Windows PCs it sends
-JavaScript with the wrong file type, and the USB driver and smooth audio then fail to load.
-
-**RTL-SDR on Windows – install the WinUSB driver once with Zadig.** Windows loads a TV driver for the
-dongle, and the browser cannot open it until you replace it:
-
-<img src="v3/img/doc/fout-zadig.webp" alt="The console's error card with the Zadig steps" width="420" align="right">
-
-1. Plug in the dongle and download **Zadig** from [zadig.akeo.ie](https://zadig.akeo.ie/).
-2. In Zadig: **Options › List All Devices**.
-3. Choose **"Bulk-In, Interface (Interface 0)"** (not Interface 1).
-4. Select **WinUSB** as the driver and click **Replace Driver** (or **Install Driver**).
-5. Unplug the dongle, plug it back in and reload the console.
-
-If you skip this, the console shows *"Geen toegang tot de RTL-SDR"* with these same steps.
-Close other SDR programs (SDR#, SDR++, HDSDR, rtl_tcp) – only one program can use the dongle at a time.
-
-<br clear="right">
-
----
-
 ## Linux (Ubuntu, Debian, Fedora, Arch, …)
+
+### Automatic installer for Ubuntu, Debian and Mint
+
+1. Paste this line in a terminal (no `curl`? First run `sudo apt install curl`):
+   ```bash
+   bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-ubuntu.sh)"
+   ```
+2. Unplug the dongle once and plug it in again.
+3. Open **SDR Console** from the applications menu, click **Verbind RTL-SDR** and pick your dongle.
+
+<img src="v3/img/doc/install-ubuntu.webp" alt="Output of the Ubuntu installer: python3 and curl, browser, dongle, installing, starting and finished" width="760">
+
+It installs python3 if it is missing, offers Google Chrome (Chromium on ARM) if you have no suitable browser, allows access to the dongle and blocks the TV driver. The console goes to
+`~/.local/share/sdr-console/app`, with the command `sdr-console`. If the command is not found, log out and in once.
+
+### NixOS
+
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-nixos.sh)"
+```
+
+It adds `./sdr-console` to the `imports` in `/etc/nixos/configuration.nix`. It shows the change and asks first, keeps a backup, and puts everything back if
+`nixos-rebuild` fails. It also works with flakes. After that, use it as on Ubuntu.
+
+### By hand on any Linux
 
 Clone or download the repo, then in the repo folder:
 ```bash
@@ -492,7 +664,7 @@ dongle, and offers a button to fix it where it can.
 
 | Message or problem | What to do |
 |---|---|
-| *Geen toegang tot de RTL-SDR* (no access) | Windows: [install the WinUSB driver with Zadig](#windows-10--11). Linux: [free the dongle from the TV driver](#linux-ubuntu-debian-fedora-arch-). |
+| *Geen toegang tot de RTL-SDR* (no access) | Windows: [install the WinUSB driver with Zadig](#winusb-driver-with-zadig). Linux: [free the dongle from the TV driver](#by-hand-on-any-linux). Raspberry Pi: `server-cli.sh doctor`. |
 | *RTL-SDR is bezet* (busy) | Close other tabs with the console and other SDR programs. If that doesn't help, quit the browser completely, unplug the dongle for 10 seconds and try again. `sdr-console doctor` shows on a Mac which program uses it. |
 | In use in another tab | Go to that tab, or click **Hier gebruiken**. |
 | The list of dongles is empty | Try another USB port, without a hub. Windows: Zadig. |
@@ -518,7 +690,7 @@ The server then runs in the background after every login, without opening a brow
 
 | System | Switch on | Switch off | Where your system lists it |
 |---|---|---|---|
-| macOS (installed with Option A or B) | `sdr-console`, then `s` | `s` again | System Settings › General › Login Items, as *bash* |
+| macOS (automatic installer, Option A or B) | `sdr-console`, then `s` | `s` again | System Settings › General › Login Items, as *bash* |
 | Windows | `sdr-console autostart on`, or double-click `v3\autostart-windows.bat`, then `Y` | `sdr-console autostart off`, or the same, then `N` | Task Manager › Startup apps |
 | Linux (Ubuntu or NixOS installer) | `sdr-console autostart on` | `sdr-console autostart off` | Startup Applications / Autostart of your desktop |
 | Linux (by hand) | `sh v3/start-linux.sh autostart` | `sh v3/start-linux.sh noautostart` | Startup Applications / Autostart of your desktop |
@@ -552,7 +724,8 @@ itself. It contains your browser version and the frequencies you tuned to; on ma
 ## How it works
 
 The dongle sends raw radio data (IQ samples) to the page, and the page does the rest: filtering, making sound, drawing the spectrum, finding
-stations. A small web server on the same computer only delivers the files and stores your stations and the event log. It is all plain
+stations. A small web server on the same computer only delivers the files and stores your stations and the event log.
+With a [Raspberry Pi](#raspberry-pi), the Pi reads the dongle and sends the IQ samples to the page over your network; the rest of this chapter is the same. It is all plain
 JavaScript, without a build step, framework or WebAssembly: the files in the repo are what runs.
 
 <img src="v3/img/doc/schema-overview.svg" alt="Schematic: the console page between the dongle, the speakers and the local web server, all on your computer" width="820">
@@ -614,7 +787,8 @@ The source files are listed in [`v3/README.md`](v3/README.md).
   spectrum but can't be heard.
 - **FM broadcast is mono.**
 - **Signal strength in dBm is an estimate** with a dongle; it is not calibrated.
-- **One dongle, one tab** at a time.
+- **One dongle, one tab** at a time. With a [Raspberry Pi](#raspberry-pi) several devices can listen, all to the same frequency.
+- **The Raspberry Pi server is not yet tried** on a real Pi with a real dongle.
 - **Autoscan can also store strong interference** as a station, and stations can't be deleted one by one. Start with one band.
 - **The station library ages.** EiBi publishes a new season twice a year (now B26); `v3/tools/build-library.py` rebuilds the file.
 
@@ -640,8 +814,10 @@ node v3/test/smoke.mjs http://localhost:8765/index.html
 - No analytics and no external requests. Settings (source, gain, PPM, sample rate, last frequency,
   memories) are stored in your browser's `localStorage`. The memories are also kept in `.run/stations.json` in the
   console's folder on your own computer.
-- The server listens on `127.0.0.1` only, so other computers can't reach it. It has no password: other programs and users on the same
+- On Windows, macOS and Linux the server listens on `127.0.0.1` only, so other computers can't reach it. It has no password: other programs and users on the same
   computer can.
+- The [Raspberry Pi server](#raspberry-pi) does listen on your home network, over plain `http` and without a password until you set one with
+  `server-cli.sh password`. It only answers home network addresses. Don't open its port in your router.
 - The browser asks for permission before the page can use a dongle, and the page only asks for RTL2832U devices.
 - Other websites can't write to the event log or your stored stations: the server requires a header that browsers don't send across sites.
 
@@ -652,11 +828,14 @@ node v3/test/smoke.mjs http://localhost:8765/index.html
   Apache-2.0, vendored in `v3/js/vendor/` with its LICENSE and NOTICE.
 - Icom and IC-R8600 are trademarks of Icom Inc. The front-panel photo is used only as a background;
   this project is not affiliated with Icom.
+- The photos of the Raspberry Pi and the screens of Raspberry Pi Imager are © Raspberry Pi Ltd, from the
+  [Raspberry Pi documentation](https://github.com/raspberrypi/documentation), licensed under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and converted to WebP. Raspberry Pi is a trademark of Raspberry Pi Ltd.
 - Without a dongle all signals are synthetic and generated in the browser; the call signs are made up.
 
 ### Nederlands (kort)
 
 Webconsole in de stijl van de Icom IC-R8600: echte ontvangst met een RTL-SDR-dongle via WebUSB in
-Chrome/Edge, of een simulatie zonder dongle. De snelste manier is de [automatische installer](#automatic-installers) voor Windows, macOS, Ubuntu of NixOS. Met de hand: Mac: plak de regel onder [macOS, Option A](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) in Terminal, of dubbelklik `v3/start-mac.command`. Windows:
+Chrome/Edge, of een simulatie zonder dongle. De snelste manier is de [automatische installer](#installation) voor Windows, macOS, Ubuntu of NixOS. Met een [Raspberry Pi](#raspberry-pi) luister je via het thuisnetwerk op elk apparaat. Met de hand: Mac: plak de regel onder [macOS, Option A](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) in Terminal, of dubbelklik `v3/start-mac.command`. Windows:
 dubbelklik `v3/start-windows.bat`. Linux: `sh v3/start-linux.sh`. Driverstappen (Zadig, Linux, macOS, Android) en alle bediening
 staan in [`v3/handleiding.html`](v3/handleiding.html).
