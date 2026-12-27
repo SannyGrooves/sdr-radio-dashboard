@@ -308,10 +308,10 @@ class WidthFit {
     const lo = walk(-1, 0), hi = walk(1, 0);
     let mid0 = 0;
     if (this.kind === 'cw') mid0 = kp * bin;
-    else if (this.kind === 'am') {      // the carrier, if it stands out here, otherwise the strongest one nearby
+    else if (this.kind === 'am') {      // the carrier, if it stands out here and nothing nearby is 20 dB stronger (then it is only a faint spur), otherwise the strongest one nearby
       const around = []; let best = 0, kn = 0;
       for (let k = -lim; k <= lim; k++) { const f = Math.abs(k * bin), v = at(k); if (f <= c.near && Math.abs(k - kp) * bin > 300) around.push(v); if (f <= 7000 && v > best) { best = v; kn = k; } }
-      mid0 = (top > 6 * around.sort((a, b) => a - b)[around.length >> 1] ? kp : kn) * bin;
+      mid0 = (top > 6 * around.sort((a, b) => a - b)[around.length >> 1] && best < 100 * top ? kp : kn) * bin;
     } else if (c.core) {                // FM: where a window as wide as a station holds the most power
       const w = Math.round(c.core / bin), r = Math.round(c.reach / bin); let best = 0, kb = 0, here = 0;
       for (let k = -r; k <= r; k++) { let v = 0; for (let j = -w; j <= w; j++) v += at(k + j); if (v > best) { best = v; kb = k; } if (!k) here = v; }
