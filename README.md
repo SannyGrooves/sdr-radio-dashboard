@@ -13,6 +13,12 @@ The user interface is in Dutch.
 The current version is in [`v3/`](v3/). Full Dutch manual: [`v3/handleiding.html`](v3/handleiding.html) ·
 technical notes: [`v3/README.md`](v3/README.md).
 
+**Contents:** [Features](#features) · [Screenshots](#screenshots) · [What you need](#what-you-need) ·
+Install on [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe), [Windows](#windows-10--11),
+[Linux](#linux-ubuntu-debian-fedora-arch-) or [Android](#android) · [Using the console](#using-the-console) ·
+[Better reception](#better-reception) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) ·
+[How it works](#how-it-works) · [Limitations](#limitations) · [Testing](#testing) · [Privacy and security](#privacy-and-security)
+
 ---
 
 ## Features
@@ -103,6 +109,15 @@ Pick a group, then a frequency; the mode follows. The [manual](v3/handleiding.ht
 | Browser | any modern browser | **Chrome or Edge** (also Brave / Chromium). Safari and Firefox have no WebUSB. |
 | Hardware | none | RTL2832U dongle with an R820T, R820T2 or R828D tuner, e.g. RTL-SDR Blog V3 or V4 (USB id `0bda:2838` or `0bda:2832`) |
 | Local web server | needed (browsers block workers and WebUSB on `file://`) | needed |
+| Python 3.7 or newer | on Windows and Linux, for that web server; macOS uses its own Perl | the same |
+| Antenna | none | a simple whip is enough for FM broadcast and strong signals; shortwave needs a long wire |
+
+| Dongle | Without extra settings | Shortwave |
+|---|---|---|
+| RTL-SDR Blog V3 | 24 – 1766 MHz | 0.5 – 28.8 MHz with MENU › BRON › *Direct sampling HF* on |
+| RTL-SDR Blog V4 | 0.5 – 1766 MHz | works by itself |
+| Others with R820T / R820T2 | 24 – 1766 MHz | usually not |
+| E4000, FC0012 or FC0013 tuner | not supported | not supported |
 
 Because WebUSB only works on `https://` or `http://localhost`, always open the console through the
 small local web server described below, not by double-clicking `index.html`.
@@ -295,7 +310,7 @@ Clone or download the repo, then in the repo folder:
 sh v3/start-linux.sh
 ```
 It starts the local server, opens **Chrome, Chromium or Edge** and tells you if the TV driver or missing USB
-permission keeps the browser from using the dongle.
+permission keeps the browser from using the dongle. Stop it with <kbd>Ctrl</kbd>+<kbd>C</kbd>.
 
 **RTL-SDR on Linux – free the dongle from the TV driver and allow USB access (once):**
 
@@ -333,6 +348,9 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 
 ## Using the console
 
+**Your first station:** connect the dongle (or choose the simulation), click the band **FM-omroep** under the panel, press **SCAN**, and
+turn up **DIAL A**. Press **SCAN** again for the next station.
+
 1. Click **Verbind RTL-SDR** (connect) and pick your dongle, or **Simulatie gebruiken** (simulation).
    The click also starts the audio. A dongle you allowed before reconnects automatically next time.
 2. Tune with the **main dial** (drag in a circle, or use the mouse wheel or trackpad; click the dial for fine tuning
@@ -358,11 +376,71 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
 6. Unplugging is safe: within about 1.5 s the console switches to the simulation without a reload and
    reconnects when you plug the dongle back in.
 7. Only one tab can use the dongle. A second tab leaves it alone and offers **Hier gebruiken** (use it here).
-8. **Sneltoetsen** at the top lists all keyboard shortcuts, such as `g` to type a frequency, `s` for SCAN and `m` to mute.
+8. **Sneltoetsen** at the top lists all keyboard shortcuts, see [Keyboard shortcuts](#keyboard-shortcuts).
+9. **PRIO** guards a frequency: tune to it, press PRIO and listen elsewhere. Every 5 seconds the console checks it briefly, and
+   stays there while there is a signal.
+10. <kbd>t</kbd> switches between **VFO A** and **VFO B**, each with its own frequency, mode and filter. **M-CH DIAL** makes the main
+    dial step through your stored stations.
 
 **Try it without hardware:** open `http://localhost:8765/index.html?mock=rtl`. This loads a fake
 RTL-SDR (`v3/test/mock-usb.js`) with test stations on 100.0, 100.3, 125.0, 145.5 and 433.92 MHz, so you
 can see the whole RTL path, menus and error messages. See §12 of the manual for the error simulations.
+
+### Which mode?
+
+| Mode | Used for | FIL1 | FIL2 | FIL3 |
+|---|---|---|---|---|
+| WFM | FM broadcast, 87.5 – 108 MHz | 220 kHz | 180 kHz | 150 kHz |
+| FM | marine VHF, handheld radios, amateurs on 2 m and 70 cm | 15 kHz | 12 kHz | 7 kHz |
+| AM | air band (118 – 137 MHz), medium wave and shortwave broadcast | 9 kHz | 6 kHz | 3 kHz |
+| USB | amateurs from 10 MHz up, military on shortwave | 3 kHz | 2.4 kHz | 1.8 kHz |
+| LSB | amateurs below 10 MHz | 3 kHz | 2.4 kHz | 1.8 kHz |
+| CW, CW-R | Morse | 1200 Hz | 500 Hz | 250 Hz |
+
+---
+
+## Better reception
+
+Choose the right mode first, then the filter, and only then these extras.
+
+| You hear or see | Use | Where |
+|---|---|---|
+| Noise when nobody talks | squelch | turn DIAL B up slowly until the noise just stops |
+| Noise through the speech | NR (noise reduction) | soft-key page 3; level with DIAL C |
+| Ticking or crackling | NB (noise blanker) | soft-key page 3, position 1 or 2 |
+| One steady whistle | NOTCH | soft-key page 3; turn DIAL C until it is gone |
+| Changing whistles | ANF | FUNCTION › ANF |
+| A station right next to yours | narrower filter or IF shift | DIAL C; IF shift works in USB, LSB and CW |
+| Red **OVF** label, distortion | less gain | P.AMP/ATT on soft-key page 2, or DIAL B set to RF gain |
+| Red **BUF** label, stuttering | lower sample rate | MENU › BRON › *Samplerate RTL*: 1.024 MS/s |
+| Everything slightly off frequency | PPM correction | tune to a station with a known frequency, then MENU › BRON › *PPM-correctie* |
+
+**Careful with *Bias-T*:** it puts 5 V on the antenna input. Switch it on only for an antenna amplifier or active antenna; an antenna that
+shorts direct current can damage the dongle. It is off again after every start.
+
+---
+
+## Keyboard shortcuts
+
+Capital letters are typed with Shift. Switch the shortcuts off with MENU › OVERIG › *Sneltoetsen*.
+
+| Key | Function | Key | Function |
+|---|---|---|---|
+| <kbd>←</kbd> <kbd>→</kbd> or <kbd>j</kbd> <kbd>k</kbd> | tune one step | <kbd>s</kbd> · <kbd>S</kbd> | SCAN · scan the memories |
+| Shift · Ctrl · Alt + arrow | 10 · 100 · 1000 steps | <kbd>A</kbd> | autoscan on / off |
+| <kbd>g</kbd> or <kbd>Enter</kbd> | type a frequency | <kbd>W</kbd> · <kbd>R</kbd> | SAVE · RECALL |
+| <kbd>b</kbd> · <kbd>B</kbd> | next · previous band | <kbd>t</kbd> | VFO A / B |
+| <kbd>u</kbd> <kbd>l</kbd> <kbd>c</kbd> <kbd>r</kbd> | USB, LSB, CW, CW-R | <kbd>z</kbd> · <kbd>Z</kbd> | zoom in · out |
+| <kbd>a</kbd> <kbd>f</kbd> <kbd>w</kbd> <kbd>d</kbd> | AM, FM, WFM, DV | <kbd>h</kbd> · <kbd>x</kbd> | HOLD · M.SCOPE |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | filter wide, middle, narrow | <kbd>M</kbd> · <kbd>F</kbd> | MENU · FUNCTION |
+| <kbd>[</kbd> · <kbd>]</kbd> | filter narrower · wider | <kbd>Esc</kbd> or <kbd>Backspace</kbd> | EXIT: close the menu, stop the scan |
+| <kbd>v</kbd> · <kbd>V</kbd> | volume down · up | <kbd>n</kbd> · <kbd>o</kbd> | NR · notch |
+| <kbd>q</kbd> · <kbd>Q</kbd> | DIAL B down · up | <kbd>L</kbd> · <kbd>e</kbd> | LOCK · speak the frequency |
+| <kbd>m</kbd> | mute | <kbd>p</kbd> | POWER |
+
+---
+
+## Troubleshooting
 
 ### No sound?
 
@@ -376,6 +454,27 @@ dongle, and offers a button to fix it where it can.
 - Browsers only start sound after a click, so click once on the page after a reload.
 
 <br clear="right">
+
+### Messages and solutions
+
+| Message or problem | What to do |
+|---|---|
+| *Geen toegang tot de RTL-SDR* (no access) | Windows: [install the WinUSB driver with Zadig](#windows-10--11). Linux: [free the dongle from the TV driver](#linux-ubuntu-debian-fedora-arch-). |
+| *RTL-SDR is bezet* (busy) | Close other tabs with the console and other SDR programs. If that doesn't help, quit the browser completely, unplug the dongle for 10 seconds and try again. `sdr-console doctor` shows on a Mac which program uses it. |
+| In use in another tab | Go to that tab, or click **Hier gebruiken**. |
+| The list of dongles is empty | Try another USB port, without a hub. Windows: Zadig. |
+| *Tuner niet ondersteund* (not supported) | Use a dongle with an R820T, R820T2 or R828D tuner. |
+| *BUITEN BEREIK* (out of range) | Choose another frequency. Shortwave with a V3: switch on *Direct sampling HF*. |
+| Stuttering sound, **BUF** label | Choose 1.024 MS/s, set *USB-transfers tegelijk* to 12 and close heavy tabs. After 5 seconds of falling behind, the console goes to 1.024 MS/s by itself. |
+| *RTL-SDR losgekoppeld* (disconnected) | The console tries again after 1.5, 5, 15 and 60 seconds. Otherwise plug the dongle in again or click **Opnieuw verbinden**. |
+| *Verwerking staat stil* (processing stopped) | Wait a few seconds; the console restarts it. Otherwise reload the page. |
+| Keys don't respond | **P.LOCK** or **LOCK** is on: press that key again. |
+| Settings or your own station list are gone | The console runs on another port, which is a new address for the browser. Stop the other server on 8765 and start again. Stored stations are still there. |
+
+A problem that keeps coming back: switch on the [event log](#event-log).
+
+**Delete all stored stations:** you can't delete a single one. To remove them all, close the console, stop the server, delete
+`.run/stations.json` in the console's folder, and clear the site data of `localhost` in your browser. This also resets your settings.
 
 ---
 
@@ -415,11 +514,85 @@ itself. It contains your browser version and the frequencies you tuned to; on ma
 
 ---
 
-## Privacy, licences and notes
+## How it works
+
+The dongle sends raw radio data (IQ samples) to the page, and the page does the rest: filtering, making sound, drawing the spectrum, finding
+stations. A small web server on the same computer only delivers the files and stores your stations and the event log.
+
+```mermaid
+flowchart LR
+  D[RTL-SDR dongle] -->|USB| U[USB worker]
+  SIM[Simulator worker] -.->|IQ, instead of the dongle| P[DSP worker]
+  U -->|IQ| P
+  P -->|sound| A[Audio thread]
+  A --> L[Speakers]
+  P -->|meter, spectra| M["Main thread: screen and controls"]
+  M -->|tuning, settings| U
+  M -->|settings| P
+  M <-->|search| Z[Station worker]
+  M <-->|files, stations, log| S["Local server on 127.0.0.1"]
+```
+
+- **Smooth sound.** USB, signal processing and playback each run in their own thread, so a slow or frozen page doesn't interrupt the sound. About
+  0.2 seconds of sound is kept ready, so you hear a change of volume or frequency about a quarter of a second later.
+- **No growing delay.** Every queue has a limit. If the computer can't keep up, data is skipped and counted, not saved up.
+- **Repairs itself.** The console restarts signal processing that stopped, reconnects after a USB fault and lowers the sample rate on a slow
+  computer. The simulation is always there to fall back on.
+- **Tuning inside the window.** The dongle delivers a window as wide as the sample rate, 2.048 MHz by default. Within it the console tunes
+  digitally; the dongle only moves when you leave it. It is tuned a little beside the signal, to keep the dongle's own DC spike out of
+  your sound.
+- **Plain JavaScript.** No build step, framework or WebAssembly: the files in the repo are what runs.
+
+| What is stored | Where | Available in |
+|---|---|---|
+| Settings | the browser's `localStorage` | that browser, at that address and port |
+| Memories and scanned signals | `localStorage` and `.run/stations.json` | every browser and port on this computer |
+| Your own station list | the browser's IndexedDB | that browser, at that address and port |
+
+The source files are listed in [`v3/README.md`](v3/README.md).
+
+---
+
+## Limitations
+
+- **Digital voice is simulated only.** D-STAR, P25, NXDN, dPMR and DCR are not decoded from a real signal. DRM, DAB, GSM and Wi-Fi show up in the
+  spectrum but can't be heard.
+- **FM broadcast is mono.**
+- **Signal strength in dBm is an estimate** with a dongle; it is not calibrated.
+- **One dongle, one tab** at a time.
+- **Autoscan can also store strong interference** as a station, and stations can't be deleted one by one. Start with one band.
+- **The station library ages.** EiBi publishes a new season twice a year (now B26); `v3/tools/build-library.py` rebuilds the file.
+
+---
+
+## Testing
+
+GitHub Actions opens the real console in Chrome on Linux, Windows and macOS for every pull request and every change of `main`, through the real start scripts
+and server. Only the dongle is replaced by a fake one, which also imitates faults. Other tests cover the Mac installer, the Windows
+command and starting at login. Problems with real USB drivers don't show up in these tests.
+
+To run the main test yourself, start the server with the [event log](#event-log) on, because that is tested too. Then, in the repo folder:
+
+```bash
+npm install --no-save playwright-core@1
+node v3/test/smoke.mjs http://localhost:8765/index.html
+```
+
+---
+
+## Privacy and security
 
 - No analytics and no external requests. Settings (source, gain, PPM, sample rate, last frequency,
   memories) are stored in your browser's `localStorage`. The memories are also kept in `.run/stations.json` in the
   console's folder on your own computer.
+- The server listens on `127.0.0.1` only, so other computers can't reach it. It has no password: other programs and users on the same
+  computer can.
+- The browser asks for permission before the page can use a dongle, and the page only asks for RTL2832U devices.
+- Other websites can't write to the event log or your stored stations: the server requires a header that browsers don't send across sites.
+
+## Licences and notes
+
+- **Listening rules differ per country.** Don't record or share conversations that are not meant for you.
 - USB driver: [webrtlsdr](https://github.com/jtarrio/webrtlsdr) 3.0.7 by Jacobo Tarrio Barreiro,
   Apache-2.0, vendored in `v3/js/vendor/` with its LICENSE and NOTICE.
 - Icom and IC-R8600 are trademarks of Icom Inc. The front-panel photo is used only as a background;
