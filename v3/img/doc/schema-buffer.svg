@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 170" width="880" height="170" role="img" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>How full the ring buffer of the audio thread is</title>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2733"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10 0L0 5L10 10z" fill="#1c2733"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="879" height="169" rx="8" fill="#fff" stroke="#d0d7de"/>
+<rect x="60" y="55" width="216.0" height="50" rx="0" fill="#dfe3e8" stroke="#1f4e79" stroke-width="1.4"/>
+<rect x="276.0" y="55" width="432.0" height="50" rx="0" fill="#e6eef7" stroke="#1f4e79" stroke-width="1.4"/>
+<rect x="708.0" y="55" width="108.0" height="50" rx="0" fill="#dfe3e8" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="168.0" y="85" font-size="13" text-anchor="middle" fill="#1c2733">filling after a gap</text>
+<text x="513.5999999999999" y="85" font-size="13" text-anchor="middle" fill="#1c2733">normal playback</text>
+<text x="762.0" y="85" font-size="13" text-anchor="middle" fill="#1c2733">too late</text>
+<path d="M297.6 44V113" stroke="#1c2733" stroke-width="2.6"/>
+<text x="270.0" y="36" font-size="13" text-anchor="end" fill="#1c2733">starts at 0.20 s</text>
+<text x="291.6" y="36" font-size="13" text-anchor="start" font-weight="600" fill="#1c2733">target 0.22 s</text>
+<text x="816.0" y="36" font-size="13" text-anchor="end" fill="#1c2733">above 0.6 s: jumps back to 0.22 s</text>
+<text x="60.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.0</text>
+<text x="168.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.1</text>
+<text x="276.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.2</text>
+<text x="384.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.3</text>
+<text x="492.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.4</text>
+<text x="600.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.5</text>
+<text x="708.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.6</text>
+<text x="816.0" y="126" font-size="12" text-anchor="middle" fill="#5b6875">0.7</text>
+<text x="438.0" y="150" font-size="12" text-anchor="middle" fill="#5b6875">sound ready in the ring buffer (seconds)</text>
+</svg>

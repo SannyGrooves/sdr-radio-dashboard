@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" width="880" height="440" role="img" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Where stations come from, where they are kept and what the preset browser searches</title>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2733"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10 0L0 5L10 10z" fill="#1c2733"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="879" height="439" rx="8" fill="#fff" stroke="#d0d7de"/>
+<rect x="20" y="30" width="150" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="95.0" y="55.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">SAVE key</text>
+<text x="95.0" y="72.0" font-size="12" text-anchor="middle" fill="#5b6875">by you</text>
+<rect x="20" y="115" width="150" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="95.0" y="140.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Autoscan</text>
+<text x="95.0" y="157.0" font-size="12" text-anchor="middle" fill="#5b6875">measured signals</text>
+<rect x="250" y="30" width="160" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="330.0" y="63.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Memories</text>
+<rect x="250" y="115" width="160" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="330.0" y="148.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Scanned signals</text>
+<rect x="490" y="30" width="140" height="141" rx="5" fill="#e6eef7" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="560.0" y="81.5" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">One list</text>
+<text x="560.0" y="98.5" font-size="12" text-anchor="middle" fill="#5b6875">merged with</text>
+<text x="560.0" y="114.5" font-size="12" text-anchor="middle" fill="#5b6875">what is</text>
+<text x="560.0" y="130.5" font-size="12" text-anchor="middle" fill="#5b6875">already there</text>
+<rect x="710" y="30" width="150" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="785.0" y="55.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">localStorage</text>
+<text x="785.0" y="72.0" font-size="12" text-anchor="middle" fill="#5b6875">this browser</text>
+<rect x="710" y="115" width="150" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="785.0" y="140.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Local server</text>
+<text x="785.0" y="157.0" font-size="12" text-anchor="middle" fill="#5b6875">.run/stations.json</text>
+<path d="M170 58H249" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M410 58H489" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M630 58H709" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#b)"/>
+<path d="M170 143H249" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M410 143H489" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M630 143H709" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#b)"/>
+<path d="M330 171V234" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="20" y="235" width="150" height="52" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="95.0" y="258.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Presets</text>
+<text x="95.0" y="275.0" font-size="12" text-anchor="middle" fill="#5b6875">208 in 10 groups</text>
+<path d="M170 261H249" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="20" y="301" width="150" height="52" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="95.0" y="324.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Library</text>
+<text x="95.0" y="341.0" font-size="12" text-anchor="middle" fill="#5b6875">about 15,000 lines</text>
+<path d="M170 327H249" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="20" y="367" width="150" height="52" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="95.0" y="390.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Your own list</text>
+<text x="95.0" y="407.0" font-size="12" text-anchor="middle" fill="#5b6875">CSV, dBASE, Excel, zip</text>
+<path d="M170 393H249" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<rect x="250" y="235" width="160" height="184" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="330.0" y="316.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Station worker</text>
+<text x="330.0" y="333.0" font-size="12" text-anchor="middle" fill="#5b6875">reads, searches</text>
+<text x="330.0" y="349.0" font-size="12" text-anchor="middle" fill="#5b6875">and sorts</text>
+<rect x="490" y="245" width="370" height="62" rx="5" fill="#e6eef7" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="675.0" y="273.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Preset browser</text>
+<text x="675.0" y="290.0" font-size="12" text-anchor="middle" fill="#5b6875">100 lines at a time</text>
+<rect x="490" y="345" width="370" height="62" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="675.0" y="373.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">IndexedDB</text>
+<text x="675.0" y="390.0" font-size="12" text-anchor="middle" fill="#5b6875">keeps your own list in this browser</text>
+<path d="M410 276H489" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#b)"/>
+<path d="M410 376H489" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#b)"/>
+</svg>

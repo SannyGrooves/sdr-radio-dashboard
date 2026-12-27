@@ -98,6 +98,7 @@ v3/
   css/ic.css                  opmaak: paneel, dialogen, compacte weergave
   img/ic-r8600.webp           frontpaneel (1046×426)
   img/doc/*.webp              schermafbeeldingen voor de handleiding (o.a. kalibratie.webp = kalibratiebewijs)
+  img/doc/schema-*.svg        schema's voor de README van de repository
   js/app.js                   status, afstemmen, geheugens, scan, bronwissel, verbindingskaart
   js/autoscan.js              autoscan: uren zoeken en gevonden zenders bewaren in de groep 'scanned signals'
   js/bandplan.js              banden en voorinstellingen in de waterval

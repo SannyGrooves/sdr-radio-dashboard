@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 300" width="880" height="300" role="img" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The console page between the dongle, the speakers and the local web server</title>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1c2733"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M10 0L0 5L10 10z" fill="#1c2733"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="879" height="299" rx="8" fill="#fff" stroke="#d0d7de"/>
+<rect x="215" y="20" width="645" height="260" rx="5" fill="#f5f7f9" stroke="#9aa5b1" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text x="232" y="44" font-size="13" text-anchor="start" font-weight="600" fill="#1c2733">Your computer</text>
+<rect x="20" y="115" width="125" height="60" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="82.5" y="142.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">RTL-SDR</text>
+<text x="82.5" y="159.0" font-size="12" text-anchor="middle" fill="#5b6875">USB dongle</text>
+<rect x="330" y="95" width="210" height="100" rx="5" fill="#e6eef7" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="435.0" y="126.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Console page</text>
+<text x="435.0" y="143.0" font-size="12" text-anchor="middle" fill="#5b6875">Chrome or Edge</text>
+<text x="435.0" y="159.0" font-size="12" text-anchor="middle" fill="#5b6875">all signal processing</text>
+<text x="435.0" y="175.0" font-size="12" text-anchor="middle" fill="#5b6875">and the controls</text>
+<rect x="690" y="60" width="150" height="56" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="765.0" y="93.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Speakers</text>
+<rect x="690" y="185" width="150" height="66" rx="5" fill="#fff" stroke="#1f4e79" stroke-width="1.4"/>
+<text x="765.0" y="215.0" font-size="14" text-anchor="middle" font-weight="600" fill="#1c2733">Local web server</text>
+<text x="765.0" y="232.0" font-size="12" text-anchor="middle" fill="#5b6875">127.0.0.1:8765</text>
+<path d="M145 133H329" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="272" y="125" font-size="12" text-anchor="middle" fill="#1c2733">IQ samples</text>
+<path d="M330 160H146" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="272" y="178" font-size="12" text-anchor="middle" fill="#1c2733">tuner control</text>
+<path d="M540 120L689 88" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="605" y="90" font-size="12" text-anchor="middle" fill="#1c2733">sound</text>
+<path d="M690 205L541 160" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="632" y="172" font-size="12" text-anchor="middle" fill="#1c2733">files</text>
+<path d="M540 180L689 230" fill="none" stroke="#1c2733" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="590" y="222" font-size="12" text-anchor="middle" fill="#1c2733">stations, log</text>
+</svg>
