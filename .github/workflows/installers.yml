@@ -50,7 +50,7 @@ jobs:
   mac:
     name: macOS
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - run: bash installers/test/mac.test.sh
@@ -58,6 +58,11 @@ jobs:
         run: |
           sudo rm -rf "/Applications/Google Chrome.app" "/Applications/Microsoft Edge.app" "/Applications/Chromium.app" "/Applications/Brave Browser.app"
           bash installers/test/mac.test.sh online
+      - name: Temporary, repeat to see that it no longer fails now and then
+        run: |
+          for i in 1 2 3; do
+            sudo rm -rf "/Applications/Google Chrome.app"; /usr/bin/time -p bash installers/test/mac.test.sh online || exit 1
+          done
   windows:
     name: Windows
     runs-on: windows-latest
