@@ -6,7 +6,7 @@
  *   - transparent hot spots over every key (measured on the photo, see HOTSPOTS),
  *   - the four dials cut out of the photo so they really rotate,
  *   - patches that darken the photographed POWER / RECEIVE LEDs while they are off,
- *   - the text SAVE over the photographed MW (see KEY_LABELS).
+ *   - clearer names over the photographed GRP, V/M and MW (see KEY_LABELS).
  * index.html?cal=1 (or MENU > OVERIG > Kalibratie-overlay) outlines every control with its name.
  * ========================================================================= */
 const RIG_W = 1046, RIG_H = 426, RIG_IMG = 'img/ic-r8600.webp';
@@ -20,9 +20,9 @@ const HOTSPOTS = [
   ['phones', 50, 290, 44, 44, 'PHONES: het geluid komt uit de browser / de geluidskaart'],
   ['scan', 122, 177, 53, 32, 'SCAN: volgend signaal zoeken, nogmaals = het volgende (ingedrukt houden = geheugenscan, EXIT = stop)'],
   ['prio', 186, 177, 49, 32, 'PRIO: prioriteitswacht op de huidige frequentie'],
-  ['grpup', 880, 52, 56, 33, '▲GRP: volgende geheugengroep'],
-  ['vm', 946, 52, 52, 33, 'V/M: VFO of geheugen'],
-  ['grpdn', 880, 97, 56, 32, '▼GRP: vorige geheugengroep'],
+  ['grpup', 880, 52, 56, 33, 'NEXT GROUP: volgende geheugengroep (20 zenders per groep)'],
+  ['vm', 946, 52, 52, 33, 'RECALL: opgeslagen zender oproepen; nogmaals = terug naar vrij afstemmen (VFO)'],
+  ['grpdn', 880, 97, 56, 32, 'PREV GROUP: vorige geheugengroep (20 zenders per groep)'],
   ['mw', 946, 97, 52, 32, 'SAVE: huidige zender in het geheugen opslaan'],
   ['lockled', 857, 161, 44, 25, 'LOCK: hoofdafstemknop vergrendelen'],
   ['mch', 925, 159, 91, 30, 'M-CH DIAL: hoofdknop kiest geheugenkanaal'],
@@ -42,8 +42,8 @@ const DIALS = [
   { id: 'dialMain', cx: 909, cy: 321, r: 98, deg: 4, tip: 'Hoofdafstemknop (slepen of muiswiel; shift + wiel = 10 stappen; klik = fijn, 1/10 stap)' }
 ];
 const LEDS = [['ledPwr', 45, 71, 7, 25], ['ledRx', 784, 164, 7, 19]];
-/* new text on a key of the photo: [text, x, y, w, h] covers the photographed text (here: MW) */
-const KEY_LABELS = [['SAVE', 952, 106, 41, 18]];
+/* new text on a key of the photo: [text, x, y, w, h, font size] covers the photographed text (▲GRP, ▼GRP, V/M, MW) */
+const KEY_LABELS = [['NEXT\nGROUP', 888, 60, 42, 22, 10.5], ['PREV\nGROUP', 888, 105, 42, 22, 10.5], ['RECALL', 951, 61, 44, 18, 11], ['SAVE', 952, 106, 41, 18, 13.5]];
 const DIALC_NAME = ['FILTERBREEDTE', 'IF-SHIFT', 'NOTCH', 'NR-NIVEAU'];
 
 function dialTurn(id, d) {
@@ -193,7 +193,7 @@ function buildRig() {
   }
   for (const d of DIALS) rg.append(makeDial(d));
   for (const [id, x, y, w, h] of LEDS) { const el = document.createElement('div'); el.className = 'ledpatch'; el.id = id; Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); rg.append(el); }
-  for (const [t, x, y, w, h] of KEY_LABELS) { const el = document.createElement('div'); el.className = 'keylabel'; el.textContent = t; el.setAttribute('aria-hidden', 'true'); Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', lineHeight: h + 'px' }); rg.append(el); }
+  for (const [t, x, y, w, h, size] of KEY_LABELS) { const el = document.createElement('div'); el.className = 'keylabel'; el.textContent = t; el.setAttribute('aria-hidden', 'true'); Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', fontSize: size + 'px', lineHeight: h / t.split('\n').length + 'px' }); rg.append(el); }
 }
 const ON_KEYS = { power: () => S.power, plock: () => S.plock, timer: () => !!S.sleep, scan: () => !!S.scan, prio: () => S.prioOn, mch: () => S.mch, lockled: () => S.lock, vm: () => S.memMode,
   menu: () => MENU.open === 'menu', quick: () => MENU.open === 'quick', func: () => MENU.open === 'func' };
