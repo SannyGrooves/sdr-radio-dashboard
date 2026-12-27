@@ -308,11 +308,13 @@ await run('rtl', async p => {      // autoscan: finds, stores and goes on by its
   await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); await part(124970, 124950, 125050); await until(() => AS.n === 3); got.hidden = await mems();      // page hidden: no frames
   await p.click('#autoStop'); await p.waitForTimeout(500); got.end = await p.evaluate(() => [AS.on, S.scan, document.querySelector('#autoMsg').textContent.replace(/na \d+ min/, 'na x')]);
   got.file = JSON.parse(readFileSync(memFile, 'utf8')).map(m => m.f + ' ' + m.mode).sort().join();
+  // beside a strong station a faint line next to the tuned frequency is not the carrier
+  got.beside = await p.evaluate(async () => { const l = []; for (const f of [124994, 124996, 125004]) l.push(await new Promise(r => { const id = -f, h = e => { if (e.data.type === 'fit' && e.data.id === id) { DSP.w.removeEventListener('message', h); r(Math.round((f * 1000 + e.data.mid) / 500) / 2); } }; DSP.w.addEventListener('message', h); DSP.postMessage({ type: 'fit', id, kind: 'am', f: f * 1000, side: 0 }); })); return l; });
   // in the waterfall: green for found stations, also after a reload; white for presets and stations stored by hand
   await p.reload(); await p.waitForTimeout(1500); got.green = await p.evaluate(() => { S.mems.push(Object.assign(snapshot(), { f: 100500 })); return markPoints(99000, 101000).filter(m => m.auto).map(m => m.t).join(' '); });
   got.preset = await p.evaluate(() => { const c = presetPoints().find(x => x.f > 118000); S.scans.push(Object.assign(snapshot(), { f: c.f, mode: 'am', auto: 1 })); const l = markPoints(c.f - 1, c.f + 1); l.find(m => m.auto).go(); return [l.filter(m => m.f === c.f).length, l[0].auto, l[0].t === c.t, S.f === c.f, S.memMode]; });
   await p.evaluate(() => { S.mems = []; localStorage.clear(); S.scans = []; S.memSave = false; }); rmSync(memFile, { force: true });
-  const two = '100000 wfm,100300 wfm', all = two + ',125000 am', want = { twice: two, lost: two, hidden: all, end: [false, 0, 'Autoscan gestopt na x: 3 nieuwe zenders bewaard in scanned signals'], file: all, green: '100 100,3', preset: [1, true, true, true, false] };
+  const two = '100000 wfm,100300 wfm', all = two + ',125000 am', want = { twice: two, lost: two, hidden: all, end: [false, 0, 'Autoscan gestopt na x: 3 nieuwe zenders bewaard in scanned signals'], file: all, beside: [125000, 125000, 125000], green: '100 100,3', preset: [1, true, true, true, false] };
   check('autoscan stores every station once, also without the page in sight, and never those of the simulation', Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])), got);
 });
 await run('rtl', async p => {      // autoscan over all bands, and the ways to stop it
