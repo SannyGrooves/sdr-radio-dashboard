@@ -24,6 +24,7 @@ code,kbd{background:#20232d;padding:1px 5px;border-radius:4px;font-family:Consol
 nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pill{padding:3px 10px;border-radius:99px;background:#1d2030;color:var(--dim);font-size:12px;border:1px solid transparent;font-family:inherit;white-space:nowrap}
 body:not(.phone) :is(#audioPill,#srcPill){min-width:172px;text-align:center}      /* room for the longest text: the header must not wrap when it changes */
+body:not(.phone) #srcPill{min-width:250px}      /* RTL · R820T/R820T2 · 2,048 MS/s */
 .pill.on{background:#17331f;color:var(--ok)}
 button.pill{cursor:pointer}
 .pill.sim{background:#3a2d0c;color:#ffd36b;border-color:#6a5216}
