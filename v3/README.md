@@ -105,6 +105,7 @@ v3/
   js/antscan.js, antscan-ui.js   antenne freq detector: het hele bereik afzoeken, tabel, CSV-export en opgeslagen scans
   js/sdr-devices.js, ant-bands.js   gegevens van ontvangers en antennes voor de detector
   js/autoscan.js              autoscan: uren zoeken en gevonden zenders bewaren in de groep 'scanned signals'
+  js/bands.js                 banden en de gebruikelijke modulatie per frequentie
   js/bandplan.js              banden en voorinstellingen in de waterval
   js/presets.js               voorinstellingen: militair, vliegbases, babyfoons, vrije porto's
   js/stations.js              presetbrowser onderaan de pagina: zoeken, filteren, eigen lijst (ILGRadio) inlezen

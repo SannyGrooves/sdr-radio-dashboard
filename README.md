@@ -147,6 +147,11 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-d
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-nixos.sh)"
 ```
 
+**Raspberry Pi** with the dongle in the Pi, and the radio on every device in your network through the browser or SSH: see [`server/README.md`](server/README.md).
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-raspberry-pi.sh)"
+```
+
 Downloaded the repo already? Double-click `installers\install-windows.bat` or `installers/install-mac.command`. What each installer does, its options and how to
 remove the console: [`installers/README.md`](installers/README.md). The chapters below describe the same steps by hand.
 
