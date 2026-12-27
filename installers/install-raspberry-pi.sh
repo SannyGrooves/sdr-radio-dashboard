@@ -95,7 +95,7 @@ main() {
     curl -fsSL -o "$TMP/repo.tar.gz" "$REPO/archive/refs/heads/$BRANCH.tar.gz" &&
       tar -xzf "$TMP/repo.tar.gz" -C "$src" --strip-components 1 || die "download failed. Check the internet connection and try again."
   fi
-  for f in server/server.js server/server-cli.sh v3/js/dsp-worker.js v3/data/library.csv; do [ -f "$src/$f" ] || die "$f is missing in $src"; done
+  for f in v3/index.html server/server.js server/server-cli.sh v3/js/dsp-worker.js v3/data/library.csv; do [ -f "$src/$f" ] || die "$f is missing in $src"; done
 
   step "RTL-SDR dongle"
   printf '%s\n' '# the TV driver keeps other programs from opening an RTL-SDR dongle (SDR radio server)' 'blacklist dvb_usb_rtl28xxu' |
@@ -108,7 +108,7 @@ main() {
   step "Installing to $APP"
   if [ -e "$BIN" ] && ! ours; then die "$BIN already exists and is not from this installer"; fi
   rm -rf "$APP.new"
-  mkdir -p "$APP.new/v3" "$APP.new/installers" "$BASE/data" && cp -R "$src/server" "$APP.new/" && cp -R "$src/v3/js" "$src/v3/data" "$APP.new/v3/" &&
+  mkdir -p "$APP.new/v3" "$APP.new/installers" "$BASE/data" && cp -R "$src/server" "$APP.new/" && cp -R "$src/v3/index.html" "$src/v3/handleiding.html" "$src/v3/css" "$src/v3/img" "$src/v3/js" "$src/v3/data" "$APP.new/v3/" &&
     cp "$src/installers/install-raspberry-pi.sh" "$APP.new/installers/" && chmod 755 "$APP.new/server/server-cli.sh" || die "copy failed"
   if [ -e "$UNIT" ] && systemd; then sudo systemctl stop sdr-server; elif [ -x "$APP/server/server-cli.sh" ]; then "$APP/server/server-cli.sh" stop; fi
   rm -rf "$APP" && mv "$APP.new" "$APP" || die "could not replace $APP"

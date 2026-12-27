@@ -32,13 +32,13 @@ const tail = x => x.slice(-32000);
     assert.match((await cmd('seek')).text, /^101\.500 MHz/); x = tail(await audio(3000)); assert(level(x, 2000) > 20 * level(x, 1000), 'tone of 2000 Hz'); ok('seek up to 101.5 MHz');
     assert.match((await cmd('seek down')).text, /^100\.300 MHz/); ok('seek down');
 
-    for (const [c, re] of [['mode am', /AM {2}6 kHz/], ['width 9k', /^Width 9 kHz/], ['mode auto', /WFM/], ['squelch 8', /8 dB/], ['squelch off', /off/], ['gain 30', /29\.7 dB/], ['ppm 2', /2 ppm/], ['7135k', /^7135 kHz {2}LSB/], ['+', /^7135\.1 kHz/], ['0,198M', /range/],
+    for (const [c, re] of [['mode am', /AM {2}6 kHz/], ['width 9k', /^Width 9 kHz/], ['mode auto', /WFM/], ['step 12.5', /12\.5/], ['step auto', /auto/], ['squelch 9', /9 dB/], ['squelch off', /off/], ['gain 30', /29\.7 dB/], ['ppm 2', /2 ppm/], ['7135k', /^7135 kHz {2}LSB/], ['+', /^7135\.1 kHz/], ['0,198M', /range/],
       ['band 2m', /^2m: 145\.500 MHz {2}FM/], ['find volmet', /1 .*Volmet[\s\S]*go NUMBER/i], ['go 1', /USB/], ['145.5', /FM/], ['save Test\x1b[31m one', /number 1/], ['list', /1 +145\.500 MHz +FM +Test \[31m one/], ['recall 1', /145\.500/], ['recall 9', /1 to 1/], ['delete 1', /Deleted/], ['$(id)', /Unknown command/], ['help', /squelch/]]) assert.match((await cmd(c)).text, re, c);
     await wait(300); const sent = fs.readFileSync(fakeLog, 'latin1'); for (const s of ['4 297', '5 2', '9 2', '9 0']) assert(sent.split('\n').includes(s), 'command to the dongle: ' + s); ok('commands');
 
     // over SSH: one command, and the prompt
     const sh = (a, input) => spawnSync(cli, a, { env, input, encoding: 'utf8' });
-    assert.match(sh(['tune', '100.3']).stdout, /^100\.300 MHz/); assert.equal(sh(['nonsense']).status, 1); assert.match(sh(['status']).stdout, /running on port 18473[\s\S]*Signal/);
+    assert.match(sh(['tune', '100.3']).stdout, /^100\.300 MHz/); assert.equal(sh(['nonsense']).status, 1); assert.match(sh(['find', 'volmet']).stdout, /go NUMBER/); assert.match(sh(['go', '1']).stdout, /USB/); assert.match(sh(['status']).stdout, /running on port 18473[\s\S]*Signal/);
     const p = sh([], '101.5\nup 1\nquit\n').stdout; assert.match(p, /101\.500 MHz[\s\S]*101\.600 MHz/); ok('command line in a terminal');
 
     // it comes back: dongle unplugged, server killed
@@ -51,11 +51,12 @@ const tail = x => x.slice(-32000);
 
     // who may do what
     assert.equal((await req('POST', '/cmd', { body: 'help' })).code, 403); assert.equal((await req('GET', '/', { headers: { Host: 'evil.example.com' } })).code, 403);
-    assert.equal((await req('GET', '/', { headers: { Host: 'raspberrypi.local:8080' } })).code, 200); assert.equal((await req('GET', '/../server.js')).code, 404); assert.match((await req('GET', '/')).text, /^<!DOCTYPE html>/); ok('other web sites are refused');
+    assert.equal((await req('GET', '/', { headers: { Host: 'raspberrypi.local:8080' } })).code, 200); assert.equal((await req('GET', '/js/%2e%2e/%2e%2e/server/server.js')).code, 404); assert.equal((await req('GET', '/js/../../server/server.js')).code, 404); assert.equal((await req('GET', '/../server.js')).code, 404);
+    const orig = fs.readFileSync(path.join(__dirname, '../../v3/index.html'), 'utf8'); assert.equal((await req('GET', '/')).text.replace('\n<script src="/panel/dongle.js"></script>', ''), orig, 'the original console'); ok('other web sites are refused');
     if (LAN) {
       const pw = b => req('POST', '/password', { body: b, headers: { 'X-SDR-CLI': 'x' } }), o = { host: LAN.address, headers: { 'X-SDR-CLI': 'x' } };
       assert.equal((await cmd('status', { host: LAN.address })).ok, true); assert.equal((await req('POST', '/password', { ...o, body: 'secret1' })).code, 403);
-      assert.match((await pw('secret1')).text, /set/); assert.equal((await req('POST', '/cmd', { ...o, body: 'status' })).code, 401); assert.equal((await req('GET', '/audio', o)).code, 401);
+      assert.match((await pw('secret1')).text, /set/); assert.equal((await req('POST', '/cmd', { ...o, body: 'status' })).code, 401); for (const u of ['/audio', '/iq', '/events?panel=x', '/stations']) assert.equal((await req('GET', u, o)).code, 401, u); assert.equal((await req('GET', '/', o)).code, 302);
       assert.equal((await req('POST', '/login', { ...o, body: 'wrong' })).code, 401);
       const cookie = (await req('POST', '/login', { ...o, body: 'secret1' })).headers['set-cookie'][0].split(';')[0]; assert.equal((await req('POST', '/cmd', { host: o.host, body: 'status', headers: { ...o.headers, Cookie: cookie } })).code, 200);
       assert(!fs.readFileSync(path.join(dir, 'server-cli.json'), 'utf8').includes('secret1')); assert.equal(fs.statSync(path.join(dir, 'server-cli.json')).mode & 0o77, 0); await pw(''); ok('password');

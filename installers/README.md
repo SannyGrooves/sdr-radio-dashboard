@@ -10,8 +10,8 @@ the system allows, and starts it. Run the same installer again to update: your s
 | Ubuntu (also Debian, Mint) | in a terminal:<br>`bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-ubuntu.sh)"` | `bash installers/install-ubuntu.sh` |
 | NixOS | in a terminal:<br>`bash -c "$(curl -fsSL https://raw.githubusercontent.com/SannyGrooves/sdr-radio-dashboard/main/installers/install-nixos.sh)"` | `bash installers/install-nixos.sh` |
 
-**Raspberry Pi as a radio server** (dongle in the Pi, operated from other devices): `install-raspberry-pi.sh`. That is a different program with a page of its
-own, see [`server/README.md`](../server/README.md).
+**Raspberry Pi as a radio server** (dongle in the Pi, operated from other devices): `install-raspberry-pi.sh`. It shows the same console
+in the browser, and a command line; see [`server/README.md`](../server/README.md).
 
 Run them as your normal user, without `sudo`; they ask for your password only when it is needed. Ubuntu without `curl`: `sudo apt install curl` first.
 

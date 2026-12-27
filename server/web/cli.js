@@ -47,7 +47,7 @@ function askLogin() {
 async function doLogin(pw) {
   let r; try { r = await post('/login', pw); } catch (e) { r = { ok: false, text: 'No answer from the server.' }; }
   if (!r.ok) { print(r.text, 'bad'); return; }
-  const i = $('#in'); login = null; i.type = 'text'; i.placeholder = '100.1 or help'; $('#form label').textContent = 'sdr>'; connect();
+  if (location.search === '?panel') { location.href = '/'; return; } const i = $('#in'); login = null; i.type = 'text'; i.placeholder = '100.1 or help'; $('#form label').textContent = 'sdr>'; connect();
 }
 
 const HIST = []; let at = 0;

@@ -12,6 +12,7 @@ soon() { for _ in $(seq 60); do "$@" && return 0; sleep 0.5; done; return 1; }
 
 bash installers/install-raspberry-pi.sh --yes || fail "install"
 up || fail "no answer"; systemctl is-enabled -q sdr-server || fail "not enabled"; ok "installed, runs, and starts with the computer"
+for f in "" index.html js/app.js css/ic.css img/ic-r8600.webp data/library.csv handleiding.html cli panel/dongle.js; do curl -sf -o /dev/null "http://127.0.0.1:8080/$f" || fail "page /$f"; done; ok "the console and its files"
 server-cli.sh tune 100.1 | grep -q '^100.100 MHz' || fail "tune"
 server-cli.sh status | grep -q 'no RTL-SDR dongle found' || fail "status without a dongle"
 server-cli.sh source sim && server-cli.sh status | grep -q 'above the noise' || fail "simulator"
