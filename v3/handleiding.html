@@ -326,6 +326,17 @@
   <li>Uitzetten: MENU &rsaquo; SCOPE &rsaquo; <b>Voorinstellingen in waterval</b>.</li>
 </ul>
 
+<h3 id="antenne">Antenne freq detector: wat ontvangt je antenne?</h3>
+<p>De knop <b>antenne freq detector</b> (op een telefoon <b>Antenne</b>) zoekt één keer het hele bereik van de RTL-SDR af. Dat duurt ongeveer 7 minuten, en langer als er veel signalen zijn. Zolang staat het geluid uit en kun je de radio niet bedienen.</p>
+<ol>
+  <li>Verbind de RTL-SDR en klik op <b>antenne freq detector</b>, daarna op <b>Start scan</b>. Onder <b>Meer opties</b> kies je eventueel je antenne, 3 rondes (vindt ook korte uitzendingen), de ondergrens en de gain.</li>
+  <li>Stoppen kan met <b>Scan annuleren</b>; wat al gecontroleerd is, blijft staan.</li>
+  <li>Daarna staat bovenaan <b>antennes range detected</b> met de laagste en hoogste frequentie waarop iets binnenkwam, per groep van banden. Dat is waar iets te ontvangen was; waar niemand uitzendt, is ook met een goede antenne niets te vinden.</li>
+  <li>In de tabel <b>Antenna Scanned freq</b> klik je op een frequentie om te luisteren, op een kop om te sorteren, en geef je elke frequentie een naam.</li>
+  <li><b>CSV exporteren</b> bewaart frequentie (MHz), modulatie, signaal-ruisverhouding en sterkte voor Excel of Numbers. <b>Opslaan als …</b> bewaart de scan onder een naam; met de keuzelijst haal je hem terug.</li>
+</ol>
+<p>De sterkte is in dB onder het sterkste dat de dongle aankan (0 dB). De modulatie is afgeleid van de breedte en de frequentie: een digitale portofoon staat er als FM, en <b>DIG</b> is een breed digitaal signaal of ruis.</p>
+
 <h3 id="autoscan">Autoscan: zenders zoeken en bewaren</h3>
 <p>Met <b>Autoscan</b> zoekt de console zo lang je wilt door, ook uren achter elkaar, en bewaart elke gevonden zender zelf in de groep <b>scanned signals</b>, met frequentie, modus en passend filter. Die groep staat los van de geheugens die je met SAVE opslaat.</p>
 <ol>

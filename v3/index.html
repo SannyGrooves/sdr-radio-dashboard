@@ -22,11 +22,13 @@
     <button class="btn" id="srcBtn" type="button" title="RTL-SDR verbinden of simulatie kiezen"><span class="lg">Signaalbron</span><span class="sh">Bron</span></button>
     <a class="btn" href="handleiding.html" title="Nederlandse handleiding"><span class="lg">Handleiding</span><span class="sh">Hulp</span></a>
     <button class="btn" id="autoBtn" type="button" aria-pressed="false" title="Zoekt zo lang je wilt door en bewaart elke gevonden zender automatisch in de groep scanned signals (sneltoets A)">Autoscan</button>
+    <button class="btn" id="antBtn" type="button" title="Zoekt het hele bereik van de ontvanger af en laat zien wat je antenne ontvangt"><span class="lg">antenne freq detector</span><span class="sh">Antenne</span></button>
     <button class="btn" id="uiBtn" type="button" title="Wissel tussen de compacte aanraak-indeling en het volledige paneel">Compact</button>
     <button class="btn" id="sndBtn" type="button" title="Geen geluid? Zoek uit waar het stopt"><span class="lg">Geluidscontrole</span><span class="sh">Geluid</span></button>
     <button class="btn" id="helpBtn" type="button" title="Sneltoetsen"><span class="lg">Sneltoetsen</span><span class="sh">Toetsen</span></button>
   </nav>
 </header>
+<div id="antRange" role="status" hidden></div>
 
 <!-- over the page, not in it: a bar that appears must not move the screen under the mouse -->
 <div id="bars">
@@ -81,6 +83,26 @@
         <button class="btn sm" id="wideToggle" type="button">tonen / verbergen</button></div>
     </div>
     <div id="wideMount"></div>
+  </section>
+
+  <section class="card" id="antCard" hidden>
+    <div class="cardhead">
+      <h2>Antenna Scanned freq <small id="antCount" aria-live="polite"></small></h2>
+      <div class="row">
+        <button class="btn sm primary" id="antCsv" type="button" title="Tabel als CSV-bestand, te openen in Excel of Numbers">CSV exporteren</button>
+        <button class="btn sm" id="antSave" type="button">Opslaan als …</button>
+        <select id="antLists" aria-label="Opgeslagen scans"></select>
+        <button class="btn sm" id="antDel" type="button">Verwijderen</button>
+        <button class="btn sm" id="antAgain" type="button">Nieuwe scan</button>
+      </div>
+    </div>
+    <div class="row" id="antBands"></div>
+    <div id="antScroll"><table id="antTable">
+      <thead><tr>
+        <th aria-sort="ascending"><button type="button" data-k="f">Freq <small>MHz</small></button></th><th><button type="button" data-k="mod">Modulation type</button></th>
+        <th><button type="button" data-k="snr">Signal noise ratio <small>dB</small></button></th><th><button type="button" data-k="db">Signal strength <small>dB</small></button></th><th><button type="button" data-k="name">Naam</button></th>
+      </tr></thead><tbody></tbody></table></div>
+    <p class="hint">Klik op een frequentie om te luisteren, of op een kop om te sorteren. 0 dB = het sterkste dat de ontvanger aankan. De modulatie is afgeleid van breedte en frequentie; DIG = breed digitaal signaal of ruis.</p>
   </section>
 
   <section class="card">
@@ -142,6 +164,31 @@
   <div class="dlgrow"><button class="btn" id="ccClose" type="button">Sluiten</button></div>
 </dialog>
 
+<dialog id="antDlg" aria-labelledby="antDlgT">
+  <h2 id="antDlgT">antenne freq detector</h2>
+  <div id="antSetup">
+    <p id="antWhat"></p>
+    <button class="btn primary big" id="antGo" type="button">Start scan</button>
+    <details><summary>Meer opties</summary>
+      <label>Antenne <select id="antType"></select></label>
+      <label>Grondigheid <select id="antRounds"><option value="1">Normaal (1 ronde)</option><option value="3">Grondig (3 rondes), ook voor korte uitzendingen</option></select></label>
+      <label>Signalen vanaf <select id="antFloor"><option value="-30">-30 dB (alleen sterk)</option><option value="-40" selected>-40 dB</option><option value="-50">-50 dB</option><option value="-60">-60 dB (ook zwak)</option></select></label>
+      <label>Gain <select id="antGainSel"></select></label>
+    </details>
+    <div class="dlgrow"><button class="btn" id="antClose" type="button">Sluiten</button></div>
+  </div>
+  <div id="antBusy" hidden>
+    <p id="antStep" role="status"></p>
+    <progress id="antProg" max="1" value="0" aria-label="Voortgang"></progress>
+    <p id="antMsg"></p>
+    <div class="dlgrow"><button class="btn primary" id="antStop" type="button">Scan annuleren</button></div>
+  </div>
+</dialog>
+
+<dialog id="antNameDlg" aria-labelledby="antNameT"><form method="dialog"><h3 id="antNameT">Scan opslaan</h3>
+  <input id="antName" type="text" maxlength="60" autocomplete="off" aria-label="Naam van de scan" placeholder="bijvoorbeeld: dualband op het dak">
+  <div class="dlgrow"><button class="btn" value="cancel" type="button" id="antNameX">Annuleren</button><button class="btn primary" value="ok">Opslaan</button></div></form></dialog>
+
 <dialog id="sndDlg" aria-labelledby="sndDlgT">
   <h2 id="sndDlgT">Geluidscontrole</h2>
   <p id="sndNow" aria-live="polite"></p>
@@ -192,6 +239,10 @@
 <script src="js/bandplan.js"></script>
 <script src="js/stations.js"></script>
 <script src="js/autoscan.js"></script>
+<script src="js/sdr-devices.js"></script>
+<script src="js/ant-bands.js"></script>
+<script src="js/antscan.js"></script>
+<script src="js/antscan-ui.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

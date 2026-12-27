@@ -322,6 +322,26 @@ class WidthFit {
 }
 let fit = null;
 
+/* ------------------------------------------------------------------ one window for the antenna detector */
+class Sweep {
+  constructor(m) { this.id = m.id; this.center = m.center; this.ms = m.ms; this.n = 0; const N = this.N = m.n; this.max = new Float64Array(N); this.sum = new Float64Array(N); this.re = new Float64Array(N); this.im = new Float64Array(N);
+    if (!Sweep.win || Sweep.win.length !== N) { Sweep.win = blackmanHarris(N); Sweep.wsum = Sweep.win.reduce((a, v) => a + v, 0); } this.ovf = 0; this.ovfN = 0; }
+  /* average per block, and of all blocks the highest: a short transmission does not drown in the pauses */
+  process(re, im, n, rate) {
+    const N = this.N, R = this.re, I = this.im, w = Sweep.win, k = Math.floor(n / N); if (!k) return false;
+    this.sum.fill(0);
+    for (let j = 0; j < k; j++) {
+      for (let i = 0; i < N; i++) { R[i] = re[j * N + i] * w[i]; I[i] = im[j * N + i] * w[i]; }
+      getFFT(N).run(R, I, false);
+      for (let i = 0; i < N; i++) this.sum[i] += R[i] * R[i] + I[i] * I[i];
+    }
+    const q = 1 / (k * Sweep.wsum * Sweep.wsum); for (let i = 0; i < N; i++) this.max[i] = Math.max(this.max[i], this.sum[i] * q);
+    this.n += n; return this.n >= rate * this.ms / 1000;
+  }
+  result(rate) { const N = this.N; return { type: 'sweep', id: this.id, rate, ovf: this.ovfN ? this.ovf / this.ovfN : 0, p: Float32Array.from(this.max, (_, i) => this.max[(i + N / 2) % N]) }; }
+}
+let sweep = null, sweeping = false;
+
 /* ------------------------------------------------------------------ wide FFT (whole IQ window) */
 const WN = 2048;
 const WIDE = { win: blackmanHarris(WN), wsum: 0, acc: new Float64Array(WN), n: 0, re: new Float64Array(WN), im: new Float64Array(WN), skip: 0 };
@@ -367,6 +387,11 @@ function onIQ(m) {
   }
   if (rate !== ST.lastRate || src !== ST.src) { ST.lastRate = rate; ST.src = src; ST.tIn = 0; }
   ST.lastCenter = m.center;
+  if (sweeping) {      // no sound and no pictures now, only what the detector asks for
+    if (sweep && m.center === sweep.center) { sweep.ovf += ST.ovf; sweep.ovfN += ST.ovfN; if (sweep.process(re, im, n, rate)) { self.postMessage(sweep.result(rate)); sweep = null; } }
+    if (fit && fit.process(re, im, n, m.center, rate, SCR)) { self.postMessage(Object.assign({ type: 'fit', id: fit.id }, fit.result)); fit = null; }
+    ST.ovf = ST.ovfN = 0; return;
+  }
   const now = performance.now();
   if (!ST.tIn) { ST.tIn = now; ST.inSamples = 0; }
   ST.inSamples += n;
@@ -413,6 +438,7 @@ function handle(m) {
     case 'params': Object.assign(P, m.p); CH.notchF.set('notch', P.notchHz, 10, OUT_RATE); break;
     case 'iqPort': m.port.onmessage = ev => { handle(ev.data); m.port.postMessage({ ack: 1 }); }; break;   // IQ from sim-worker.js or usb-worker.js
     case 'fit': fit = m.kind ? new WidthFit(m) : null; break;
+    case 'sweep': sweeping = !!m.id; sweep = m.id ? new Sweep(m) : null; if (!m.id) fit = null; ST.tIn = 0; break;
     case 'ping': self.postMessage({ type: 'pong' }); break;
     case 'visible': visible = m.on; break;
     case 'audioPort': audioPort = m.port; OUT_RATE = m.rate; CH.key = ''; CH.res = new Resampler(); SCR = null;

@@ -317,6 +317,32 @@ await run('rtl', async p => {      // autoscan over all bands, and the ways to s
   await p.evaluate(() => useSim(true)); await p.click('#autoBtn'); got.sim = await p.evaluate(() => [AS.on, document.querySelector('#srcDlg').open]);
   check('autoscan goes through all bands, stops with EXIT and needs the dongle', JSON.stringify(got) === '{"next":["am",118000,137000],"exit":[false,0,0],"bands":["12m","23cm",false],"sim":[false,true]}', got);
 });
+await run('rtl', async p => {      // antenna detector: small parts of the spectrum, the whole of it takes too long here
+  await p.waitForTimeout(1500); const got = {}, parts = [[96e6, 104e6], [124e6, 127e6], [144e6, 147e6], [600e6, 604e6]];
+  await p.click('#antBtn'); got.open = await p.evaluate(() => [$('#antDlg').open, /24 tot 1766 MHz/.test($('#antWhat').textContent)]);
+  await p.evaluate(l => { window.__ant = antStart(l); }, parts); await p.waitForTimeout(1500);
+  for (const k of ['Escape', 'k', 'p']) await p.keyboard.press(k);      // nothing may work while it scans
+  got.locked = await p.evaluate(() => [ANT.on, $('#antDlg').open, S.f]);
+  await p.evaluate(() => window.__ant); await p.waitForTimeout(500);
+  got.found = await p.evaluate(() => ANTUI.cur.hits.map(h => h.f + ' ' + h.mode).join()); got.range = await p.textContent('#antRange');
+  got.back = await p.evaluate(() => [$('#antDlg').open, ANT.on, S.f, S.mode, RTL.gain, RTL.inflight, S.power]);
+  await p.locator('#antTable tbody input').first().fill('Radio Test'); await p.waitForTimeout(1000);
+  const dl = p.waitForEvent('download'); await p.click('#antCsv'); const csv = readFileSync(await (await dl).path(), 'utf8').trim().split('\r\n');
+  got.csv = [csv[0].replace('\ufeff', ''), csv.length, csv.slice(1).every(l => /^\d+,\d{3,6};(WFM|FM|AM);\d+,\d;-\d+,\d$/.test(l))];
+  await p.evaluate(() => { antOpen(); antStart([[96e6, 140e6]]); }); await p.waitForTimeout(1500); await p.click('#antStop'); await p.waitForFunction(() => !ANT.on, null, { timeout: 8000 }); got.cancel = await p.textContent('#antRange');
+  await p.reload(); await p.waitForTimeout(1500); got.kept = await p.evaluate(() => $('#antRange').textContent);
+  const range = 'antennes range detected: “100,000 t/m 100,300 + 125,000 t/m 145,500 MHz”', want = { open: [true, true], locked: [true, true, 100000], found: '100000 wfm,100300 wfm,125000 am,145500 fm', range, back: [false, false, 100000, 'wfm', null, 8, true],
+    csv: ['freq;modulation type;signal noise ratio;signal strength dB', 5, true], cancel: range, kept: range };
+  check('antenna detector finds the signals, locks the radio, exports CSV, can be cancelled and is kept', Object.keys(want).every(k => JSON.stringify(got[k]) === JSON.stringify(want[k])), got);
+});
+await run('rtl', async p => {      // antenna detector: no limit to the number of signals (calculated spectrum)
+  const got = await p.evaluate(async () => {
+    const rate = RTL.rate, N = sdrBins(rate), at = []; for (let f = 24025; f < 1766000; f += f >= 87500 && f < 108000 ? 100 : 25) at.push(f);
+    window.antLook = async c => { const q = new Float32Array(N).fill(1e-7); for (const f of at) { const k = Math.round((f * 1000 - c) / rate * N + N / 2); if (k >= 0 && k < N) q[k] = 2e-3; } return { p: q, rate, ovf: 0 }; };
+    await antStart(); return [at.length, ANTUI.cur.hits.length, antCsv(ANTUI.cur.hits).trim().split('\r\n').length - 1, $$('#antTable tbody tr').length < 100];
+  });
+  check('antenna detector has no limit to the number of signals', got[0] > 69000 && got[1] === got[0] && got[2] === got[0] && got[3], got);
+});
 await run('rtl', async p => {      // connected while the frequency was outside the tuner range
   await p.evaluate(() => { useSim(); setFreq(7100, { force: true }); }); await p.waitForTimeout(600);
   await p.evaluate(() => cardOpen()); await p.click('#ccRtl'); await p.waitForFunction(() => SRC === RTL, null, { timeout: 15000 }); await p.waitForTimeout(500);

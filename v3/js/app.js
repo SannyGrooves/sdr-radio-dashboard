@@ -195,7 +195,7 @@ const DSP = {
   },
   /* samples come in but nothing comes out? */
   stale(ms) {
-    const now = performance.now(), st = M.rtlStats;
+    const now = performance.now(), st = M.rtlStats; if (ANT.on) return now - this.pong > ms;
     return now - this.pong > ms || (now - Math.max(M.at, this.born, this.srcAt) > ms && (SRC === SIM || !!(st && st.rate > 0 && now - st.at < 2500)));
   },
   srcAt: 0,      // last change of source
@@ -263,7 +263,7 @@ function flushParams() {
   clampSpan();
   const fHz = S.f * 1000;
   S.oor = !SRC.inRange(fHz);
-  if (!S.oor) ensureWindow();
+  if (!S.oor && !ANT.on) ensureWindow();
   DSP.postMessage({ type: 'params', p: dspParams() });
   if (SRC === SIM && Math.abs(fHz - lastFocus) > 500) { lastFocus = fHz; SIM.focus(fHz); }
 }
@@ -275,6 +275,7 @@ let WS = null, LUT = null, lutKey = '';
 function syncLut() { if (S.palette !== lutKey) { lutKey = S.palette; LUT = buildLut(S.palette); } return LUT; }      // also needed before the first picture: a tab opened in the background draws none
 function onDsp(e) {
   const m = e.data;
+  if (ANT.on) antDsp(m);
   switch (m.type) {
     case 'boot': DSP.booted = true; DSP.pong = performance.now(); break;
     case 'pong': DSP.pong = performance.now(); break;
@@ -500,7 +501,7 @@ function useSim(user) {
 RTL.on('lost', reason => {
   if (SRC !== RTL) return;
   if (performance.now() - REC.okAt > 60000) REC.n = 0;      // it worked for a while: a new problem, not the same one again
-  if (reason === 'taken') { REC.had = false; autoStop(); }      // do not take it back from the other tab
+  if (reason === 'taken') { REC.had = false; autoStop(); ANT.stop = true; }      // do not take it back from the other tab
   switchSource(SIM);
   const why = { unplug: 'losgekoppeld', watchdog: 'geeft geen samples meer (1,5 s)', fail: 'blijft USB-fouten geven', taken: 'wordt nu in een ander tabblad gebruikt' }[reason] || 'losgekoppeld';
   lostBar('RTL-SDR ' + why + ' — simulatie actief', reason === 'taken' ? 'Hier gebruiken' : undefined);
@@ -513,7 +514,7 @@ const REC = { n: 0, timer: 0, okAt: -Infinity, had: false, want: false };
 const REC_WAIT = [1500, 5000, 15000, 60000];
 function autoReconnect() {
   if (REC.timer || rtlBusy || SRC === RTL) return;
-  if (REC.n >= REC_WAIT.length && !AS.on) return;             // the autoscan keeps trying, once a minute
+  if (REC.n >= REC_WAIT.length && !AS.on && !ANT.on) return;             // the autoscan keeps trying, once a minute
   const last = REC.n >= REC_WAIT.length - 1, wait = REC_WAIT[Math.min(REC.n, REC_WAIT.length - 1)]; REC.n++;
   REC.timer = setTimeout(async () => {
     REC.timer = 0; let again = false;
@@ -529,7 +530,7 @@ function autoReconnect() {
 RTL.on('error', e => { toast('RTL-SDR: ' + (e && e.message || e), 3500); });
 let bufWarned = false, badSecs = 0, dropSeen = 0;
 RTL.on('stats', s => {
-  s.at = performance.now(); M.rtlStats = s;
+  s.at = performance.now(); M.rtlStats = s; if (ANT.on) return;
   if (DSP.stale(1500)) { dropSeen = s.dropped; badSecs = 0; S.dirtyUI = true; return; }      // not too slow but stopped: DSP.watch() repairs it, a lower rate would not
   const bad = s.rate < s.nominal * 0.93 || s.dropped > dropSeen; dropSeen = s.dropped;
   badSecs = bad ? badSecs + 1 : 0;
@@ -610,6 +611,7 @@ function simSetRate(r) { S.simRate = r; saveState(); SIM.setRate(r); DSP.postMes
 function snapshot() { return { f: S.f, mode: S.mode, dv: S.dv, fil: S.fil, lo: S.lo, hi: S.hi, cwW: S.cwW, shift: S.shift }; }
 function recall(o) { Object.assign(S, { f: o.f, mode: o.mode, dv: o.dv || S.dv, fil: o.fil == null ? 1 : o.fil, lo: o.lo, hi: o.hi, cwW: o.cwW || 500, shift: o.shift || 0 }); }
 function setFreq(f, o = {}) {
+  if (ANT.on) return;
   if (S.lock && !o.force) { toast('Afstemknop is vergrendeld (LOCK)'); return; }
   if (S.scan && !o.scan) S.scan = 0;
   S.f = clamp(Math.round(f * 1000) / 1000, FMIN, FMAX);
@@ -816,6 +818,7 @@ function scanJudge(m) {
   SCN.from = S.f; SCN.go = true; return true;                 // nothing to receive here
 }
 function tickScan(ts) {
+  if (ANT.on) return;
   const busy = busyNow();
   if (AS.on && !autoTick(ts, busy)) return;
   if (S.prioOn && S.prio) {
@@ -868,7 +871,7 @@ function syncChrome() {
   $('#brandDot').classList.toggle('on', S.power);
   const fHz = S.f * 1000;
   $$('#bandChips button').forEach(b => { const B = BANDS[+b.dataset.i]; b.classList.toggle('na', !SRC.inRange(B.f * 1000)); b.classList.toggle('on', S.f >= B.a && S.f <= B.b); });
-  syncPresets(); syncBrowser();
+  syncPresets(); syncBrowser(); antSync();
   const st = M.rtlStats, inf = $('#wideInfo');
   const parts = [rtl ? 'RTL-SDR ' + (RTL.info().name || '') + ' · tuner ' + RTL.tunerName : 'Simulatie', fmtRate(SRC.rate) + (M.rateMeas ? ' (gemeten ' + fmtRate(M.rateMeas) + ')' : ''),
     'midden ' + (SRC.center / 1e6).toFixed(3).replace('.', ',') + ' MHz'];
@@ -919,7 +922,7 @@ function frame(ts) {
  * ========================================================================= */
 function onKey(e) {
   const tg = e.target; if (tg && (tg.tagName === 'INPUT' && !/checkbox|radio|range|button/.test(tg.type) || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT')) return;
-  if ($('#freqDlg').open || $('#helpDlg').open || $('#srcDlg').open) return;
+  if ($('#freqDlg').open || $('#helpDlg').open || $('#srcDlg').open || $('#antDlg').open || $('#antNameDlg').open) return;
   if (e.key === 'Escape') { if (!$('#sndDlg').open) pressKey('exit'); return; }      // Esc in the sound check only closes that
   if (!S.keys || e.metaKey || (e.ctrlKey && e.key.length > 1 && !/Arrow/.test(e.key))) return;
   if (S.plock && e.key !== 'p') { toast('Paneel vergrendeld (P.LOCK)'); return; }
@@ -977,6 +980,7 @@ function init() {
   initPresets();
   initBrowser();
   initAuto();
+  initAnt();
   if (typeof initMobile === 'function') initMobile();
   window.addEventListener('keydown', onKey);
   new ResizeObserver(() => fitRig()).observe($('#rigFit'));
