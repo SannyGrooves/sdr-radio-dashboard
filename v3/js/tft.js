@@ -256,13 +256,15 @@ function drawTopBar(g) {
     const f = fmtFreq(S.f); tx(g, f, x, 21, 17, S.oor ? '#ff8a7a' : '#fff', 'left', 600); x += g.measureText(f).width + 7;
     tags.sort((a, b) => (b[1] === 2) - (a[1] === 2));
   }
+  const clk = clockText(); g.font = '600 17px ' + TFONT;      // the tags end before the clock, at the same place all day (9:05 is narrower than 10:05)
+  const end = TW - 3 - Math.max(g.measureText('00:00').width, g.measureText(clk).width) - 4;
   g.font = '600 8.5px ' + TFONT;
   for (const [t, on] of tags) {
-    const w = g.measureText(t).width + 8; if (x + w > 400) break;
+    const w = g.measureText(t).width + 8; if (x + w > end) break;
     rr(g, x, 9, w, 12, 2); g.fillStyle = on === 2 ? '#9b1c1c' : on ? '#1f5fae' : '#23272f'; g.fill();
     tx(g, t, x + w / 2, 18, 8.5, on ? '#fff' : '#9aa3b4', 'center', 600); x += w + 3;
   }
-  tx(g, clockText(), TW - 3, 21, 17, '#fff', 'right', 600);
+  tx(g, clk, TW - 3, 21, 17, '#fff', 'right', 600);
 }
 function drawRow2(g) {
   const mx = 4, mw = 118, lvl = clamp(dbu(M.dbm), 0, 80), pk = clamp(dbu(M.peak), 0, 80), X = v => mx + v / 80 * mw;
