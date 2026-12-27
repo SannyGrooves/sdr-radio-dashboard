@@ -22,6 +22,7 @@ set -u
 
 REPO="${SDR_REPO:-https://github.com/SannyGrooves/sdr-radio-dashboard}"
 BRANCH="${SDR_BRANCH:-main}"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister      # the list of apps
 YES=0; CHROME=1; UNINSTALL=0; TMP=""; MOUNTED=0
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -59,6 +60,13 @@ install_chrome() {   # 1 = not installed
   [ -w "$dest" ] || { dest="$HOME/Applications"; mkdir -p "$dest"; }
   ditto "$app" "$dest/Google Chrome.app" || return 1
   echo "Google Chrome installed in $dest."
+  # macOS can take a while to notice a new app; until then the console would open in Safari
+  "$LSREGISTER" -f "$dest/Google Chrome.app"
+  for _ in $(seq 60); do
+    open -Ra "Google Chrome" 2>/dev/null && return 0
+    sleep 0.5
+  done
+  warn "macOS does not find Google Chrome yet. If the console opens in another browser, open its address in Chrome."
 }
 
 browser() {
