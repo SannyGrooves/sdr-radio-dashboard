@@ -97,6 +97,8 @@ table.keys td:first-child{white-space:nowrap;width:1%}
 .kn:hover{filter:brightness(1.08)}
 .kn.act{cursor:grabbing;filter:brightness(1.15)}
 .ledpatch{position:absolute;background:#19191b;border-radius:2px;pointer-events:none;z-index:2;transition:opacity .2s}
+/* new text on a photographed key (KEY_LABELS in rig.js), in the colours of the key */
+.keylabel{position:absolute;background:linear-gradient(#242424,#2a2a2a);box-shadow:0 0 2px 1px #272727;color:#f0f0f0;font:600 13.5px var(--font);text-align:center;white-space:nowrap;pointer-events:none;z-index:2}
 #tft{border-radius:4px;box-shadow:0 0 0 1px #000}
 /* calibration overlay (?cal=1 or MENU > OVERIG) */
 body.cal .hs,body.cal .kn{outline:1px solid #39ff6a;background:rgba(57,255,106,.12)}

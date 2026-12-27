@@ -20,7 +20,7 @@ technical notes: [`v3/README.md`](v3/README.md).
 | | |
 |---|---|
 | <img src="v3/img/doc/paneel.webp" alt="Numbered front panel" width="400"> | <img src="v3/img/doc/tft.webp" alt="TFT screen in LSB with spectrum and waterfall" width="400"> |
-| **Front panel.** Every key, dial and LED on the photo is live: POWER, DIAL A (volume), DIAL B (squelch / RF gain), DIAL C (filter, shift, notch, NR), the main tuning dial, SCAN, PRIO, V/M, MW, MENU, QUICK, … | **The TFT screen.** Mode, filter, dBµ S-meter, frequency, spectrum scope and waterfall. Tap the mode, the filter, the frequency or the spectrum to change them. |
+| **Front panel.** Every key, dial and LED on the photo is live: POWER, DIAL A (volume), DIAL B (squelch / RF gain), DIAL C (filter, shift, notch, NR), the main tuning dial, SCAN, PRIO, V/M, SAVE, MENU, QUICK, … | **The TFT screen.** Mode, filter, dBµ S-meter, frequency, spectrum scope and waterfall. Tap the mode, the filter, the frequency or the spectrum to change them. |
 | <img src="v3/img/doc/tft-menu.webp" alt="MENU with the RTL-SDR settings" width="400"> | <img src="v3/img/doc/tft-p2.webp" alt="Soft-key page 2 with P.AMP/ATT" width="400"> |
 | **MENU.** Signal source, detected tuner, sample rate, tuner gain, PPM correction, bias-tee, direct sampling (HF) and all receiver and scope settings. | **Soft keys** in four pages: SPAN, HOLD, CENT/FIX, EXPD/SET · MODE, FIL, TS, P.AMP/ATT · NB, NR, NOTCH, AGC · REF, SPEED, colour, CLR WF. |
 | <img src="v3/img/doc/verbinden.webp" alt="Connect card: Verbind RTL-SDR or Simulatie gebruiken" width="400"> | <img src="v3/img/doc/compact.webp" alt="Compact layout on a phone" width="190"> |
@@ -282,7 +282,7 @@ the phone. iPhone and iPad have no WebUSB: simulation only.
    **QUICK › Auto filterbreedte** (also in MENU) measures the signal and sets the filter width to fit; **SCAN** goes to
    the next signal and does this by itself, in the modulation that is usual on that frequency (switch off with
    MENU › ONTVANGER › *Scan: auto modulatie*); press it again for the next one. **EXIT** stops, holding SCAN scans the memories.
-4. **MW** stores the current station. MENU › GEHEUGEN › *Zenders bewaren* is on **SAVE LOCAL** at every start: stored
+4. **SAVE** stores the current station. MENU › GEHEUGEN › *Zenders bewaren* is on **SAVE LOCAL** at every start: stored
    stations are kept automatically and are still there after the server stops. **V/M** recalls them.
    **Autoscan** (button at the top, or `A`) keeps scanning for hours and stores every station it finds, each one once,
    in the group *scanned signals* (under the presets and in the preset browser, apart from the memories),

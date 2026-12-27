@@ -738,17 +738,17 @@ function memStore() {
   if (S.memSave) memSaveAll();
 }
 function memStep(dir) {
-  if (!S.mems.length) { toast('Geen geheugens opgeslagen (MW = opslaan)'); return; }
+  if (!S.mems.length) { toast('Geen geheugens opgeslagen (SAVE = opslaan)'); return; }
   memRecall(((S.memIdx < 0 ? (dir > 0 ? -1 : 0) : S.memIdx) + dir + S.mems.length) % S.mems.length);
 }
 function memGroup(dir) {
-  if (!S.mems.length) { toast('Geen geheugens opgeslagen (MW = opslaan)'); return; }
+  if (!S.mems.length) { toast('Geen geheugens opgeslagen (SAVE = opslaan)'); return; }
   const groups = Math.ceil(S.mems.length / 20), g = Math.floor(Math.max(0, S.memIdx) / 20), ng = (g + dir + groups) % groups;
   memRecall(Math.min(S.mems.length - 1, ng * 20)); tftPop('GROEP', String(ng + 1).padStart(2, '0'));
 }
 function memToggle() {
   if (S.memMode) { S.memMode = false; S.dirtyUI = true; toast('VFO-modus'); }
-  else if (S.mems.length) memRecall(Math.max(0, S.memIdx)); else toast('Geen geheugens opgeslagen (MW = opslaan)');
+  else if (S.mems.length) memRecall(Math.max(0, S.memIdx)); else toast('Geen geheugens opgeslagen (SAVE = opslaan)');
 }
 
 /* ---------- formatting ---------- */
