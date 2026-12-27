@@ -519,37 +519,57 @@ itself. It contains your browser version and the frequencies you tuned to; on ma
 ## How it works
 
 The dongle sends raw radio data (IQ samples) to the page, and the page does the rest: filtering, making sound, drawing the spectrum, finding
-stations. A small web server on the same computer only delivers the files and stores your stations and the event log.
+stations. A small web server on the same computer only delivers the files and stores your stations and the event log. It is all plain
+JavaScript, without a build step, framework or WebAssembly: the files in the repo are what runs.
 
-```mermaid
-flowchart LR
-  D[RTL-SDR dongle] -->|USB| U[USB worker]
-  SIM[Simulator worker] -.->|IQ, instead of the dongle| P[DSP worker]
-  U -->|IQ| P
-  P -->|sound| A[Audio thread]
-  A --> L[Speakers]
-  P -->|meter, spectra| M["Main thread: screen and controls"]
-  M -->|tuning, settings| U
-  M -->|settings| P
-  M <-->|search| Z[Station worker]
-  M <-->|files, stations, log| S["Local server on 127.0.0.1"]
-```
+<img src="v3/img/doc/schema-overview.svg" alt="Schematic: the console page between the dongle, the speakers and the local web server, all on your computer" width="820">
 
-- **Smooth sound.** USB, signal processing and playback each run in their own thread, so a slow or frozen page doesn't interrupt the sound. About
-  0.2 seconds of sound is kept ready, so you hear a change of volume or frequency about a quarter of a second later.
-- **No growing delay.** Every queue has a limit. If the computer can't keep up, data is skipped and counted, not saved up.
-- **Repairs itself.** The console restarts signal processing that stopped, reconnects after a USB fault and lowers the sample rate on a slow
-  computer. The simulation is always there to fall back on.
-- **Tuning inside the window.** The dongle delivers a window as wide as the sample rate, 2.048 MHz by default. Within it the console tunes
-  digitally; the dongle only moves when you leave it. It is tuned a little beside the signal, to keep the dongle's own DC spike out of
-  your sound.
-- **Plain JavaScript.** No build step, framework or WebAssembly: the files in the repo are what runs.
+### Threads
+
+<img src="v3/img/doc/schema-threads.svg" alt="Schematic: main thread, station worker, USB worker, SIM worker, DSP worker and audio thread, with the messages between them" width="820">
+
+USB, signal processing and playback each run in their own thread. IQ data and sound never pass through the main thread, so a slow or frozen
+page doesn't interrupt the sound. Only one source is active at a time, the dongle or the simulator. Every queue has a limit: if the
+computer can't keep up, data is skipped and counted, so the delay doesn't grow.
+
+### Tuning inside the IQ window
+
+<img src="v3/img/doc/schema-iq-window.svg" alt="Schematic: an IQ window of 2.048 MHz with the tuner 256 kHz beside the tuned frequency" width="820">
+
+The dongle delivers a window as wide as the sample rate, 2.048 MHz by default. Within it the console tunes digitally; the dongle only
+moves when the signal or the scope would leave the usable part. The tuner sits an eighth of the sample rate beside the signal, which keeps the dongle's own DC
+spike out of your sound (coloured: the filter).
+
+### Signal processing
+
+<img src="v3/img/doc/schema-dsp.svg" alt="Schematic: listening path, scope path, wide path and width measurement in the DSP worker" width="820">
+
+The listening path always goes first. The other paths are skipped while the computer is catching up.
+
+### Sound buffer
+
+<img src="v3/img/doc/schema-buffer.svg" alt="Schematic: the ring buffer starts at 0.20 s, aims for 0.22 s and jumps back above 0.6 s" width="820">
+
+The clocks of the dongle and the sound card never run exactly alike. The console speeds the sound up or slows it down by at most 1.5 % to
+stay at the target. Because of this buffer, you hear a change of volume or frequency about a quarter of a second later.
+
+### Finding and storing stations
+
+<img src="v3/img/doc/schema-stations.svg" alt="Schematic: SAVE and autoscan fill one stored list; the station worker searches presets, library, your own list and scanned signals" width="820">
 
 | What is stored | Where | Available in |
 |---|---|---|
 | Settings | the browser's `localStorage` | that browser, at that address and port |
 | Memories and scanned signals | `localStorage` and `.run/stations.json` | every browser and port on this computer |
 | Your own station list | the browser's IndexedDB | that browser, at that address and port |
+
+### Switching source and recovering
+
+<img src="v3/img/doc/schema-source.svg" alt="Schematic: from simulation through opening to the dongle, and back when the dongle is gone" width="820">
+
+The simulation is always there to fall back on. After a USB fault the console reconnects by itself (dashed line), but not when another tab took the
+dongle. After unplugging, it connects when you plug the dongle back in. It also restarts signal processing that stopped, and lowers the
+sample rate on a slow computer.
 
 The source files are listed in [`v3/README.md`](v3/README.md).
 

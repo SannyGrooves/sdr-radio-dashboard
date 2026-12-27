@@ -98,6 +98,7 @@ v3/
   css/ic.css                  opmaak: paneel, dialogen, compacte weergave
   img/ic-r8600.webp           frontpaneel (1046×426)
   img/doc/*.webp              schermafbeeldingen voor de handleiding (o.a. kalibratie.webp = kalibratiebewijs)
+  img/doc/schema-*.svg        schema's voor de README van de repository
   js/app.js                   status, afstemmen, geheugens, scan, bronwissel, verbindingskaart
   js/antscan.js, antscan-ui.js   antenne freq detector: het hele bereik afzoeken, tabel, CSV-export en opgeslagen scans
   js/sdr-devices.js, ant-bands.js   gegevens van ontvangers en antennes voor de detector
