@@ -124,6 +124,13 @@ await run('rtl', async p => {
       bars.forEach((b, i) => { b.hidden = was[0][i]; }); pill.textContent = was[1]; return [...y];
     });
   }
+  const jumps = [];      // the text of the source button changes just after connecting
+  for (let width = 1000; width <= 1640; width += 20) {
+    await p.setViewportSize({ width, height: 800 }); await p.waitForFunction(w => innerWidth === w, width);
+    const h = await p.evaluate(() => { const s = $('#srcPill'), was = s.textContent, out = ['SIM · 2,048 MS/s', 'RTL · R820T/R820T2 · 2,048 MS/s'].map(t => { s.textContent = t; return $('header').offsetHeight; }); s.textContent = was; return out; });
+    if (h[0] !== h[1]) jumps.push([width, ...h]);
+  }
+  check('connecting does not move the screen', !jumps.length, jumps);
   await resize(1200);
   check('a warning does not move the screen', Object.values(tops).every(y => y.length === 1), tops);
   await p.evaluate(() => { setMode('usb'); T.cv.addEventListener('pointerdown', () => { document.querySelector('header').style.marginBottom = '43px'; }, { once: true }); });
