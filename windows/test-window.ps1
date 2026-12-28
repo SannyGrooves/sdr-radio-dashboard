@@ -24,9 +24,10 @@ function Shot($name) {
   try { [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $img.Save((Join-Path $Shots "$name.png")) } catch { Write-Host "no picture: $_" }
 }
 function Test-Up { try { return (Invoke-WebRequest 'http://localhost:8765/index.html' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { return $false } }
-function Test-Menu { $m = [Win]::FindWindow('#32768', $null); return $m -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($m) }
+# PowerShell gives $null to a string as an empty text, hence NullString
+function Test-Menu { $m = [Win]::FindWindow('#32768', [NullString]::Value); return $m -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($m) }
 function Choose($keys) {   # right click on the icon, then the keys
-  $w = [Win]::FindWindow('SDRConsoleTray', $null)
+  $w = [Win]::FindWindow('SDRConsoleTray', [NullString]::Value)
   [Win]::PostMessage($w, 0x8001, [IntPtr]1, [IntPtr]0x205) | Out-Null
   Until 'the menu opens' { Test-Menu }
   if ($keys -eq '{UP}{ENTER}') { Shot 'menu' }
@@ -40,7 +41,7 @@ if ($v.FileDescription -ne 'SDR Console' -or -not $v.FileVersion) { Fail "no ver
 Write-Host "ok   version $($v.FileVersion)"
 $p = Start-Process $Exe -PassThru; $null = $p.Handle
 Until 'the server answers' { Test-Up }
-Until 'the icon has its window' { [Win]::FindWindow('SDRConsoleTray', $null) -ne [IntPtr]::Zero }
+Until 'the icon has its window' { [Win]::FindWindow('SDRConsoleTray', [NullString]::Value) -ne [IntPtr]::Zero }
 Until 'the browser opens the console' { Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'chrome.exe', 'msedge.exe' -and $_.CommandLine -match 'localhost:8765/index\.html' } }
 Start-Sleep 8; Shot 'started'
 Choose '{DOWN}{DOWN}{ENTER}'
