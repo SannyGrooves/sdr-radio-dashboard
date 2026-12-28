@@ -170,6 +170,7 @@ With a [Raspberry Pi](#raspberry-pi) as the server, only the Pi needs the dongle
 |---|---|---|---|
 | [Raspberry Pi](#raspberry-pi) | the Pi | one line over SSH | `http://raspberrypi.local:8080`, on any device at home |
 | [Windows 10 / 11](#windows-10--11) | the PC | one line in PowerShell, or a double-click | the shortcut *SDR Console* |
+| [Windows, without installing](#one-exe-without-installing) | the PC | nothing to install: one `.exe` | a double-click on `SDR-Console.exe` |
 | [macOS](#macos-catalina-1015-big-sur-monterey-ventura-sonoma-sequoia-tahoe) | the Mac | one line in Terminal, or a double-click | `sdr-console` in Terminal |
 | [Ubuntu, Debian, Mint](#linux-ubuntu-debian-fedora-arch-) | the PC | one line in a terminal | *SDR Console* in the applications menu |
 | [NixOS](#nixos) | the PC | one line in a terminal | *SDR Console* in the applications menu |
@@ -284,6 +285,22 @@ It installs Python for your user if it is missing, copies the console to `%LOCAL
 shortcut *SDR Console* on the desktop and in the Start menu. No dongle plugged in yet? Run the installer once more later, for the driver.
 
 <img src="v3/img/doc/verbinden.webp" alt="Connect card: Verbind RTL-SDR or Simulatie gebruiken" width="520">
+
+### One .exe, without installing
+
+`SDR-Console.exe` is the whole console in one file, for 64-bit Windows 10 and 11. It needs no Python and no administrator.
+
+1. Double-click `SDR-Console.exe`. Windows may warn, because the file is not signed: **More info › Run anyway**.
+2. Chrome or Edge opens the console. Click **Verbind RTL-SDR** and pick your dongle. A new dongle first needs the [WinUSB driver](#winusb-driver-with-zadig).
+3. To stop, right-click the icon next to the clock (perhaps behind the arrow **^**) and choose **Stoppen**. Closing the browser does not stop it.
+
+The same menu opens the console again, starts it when you log in, and switches the [event log](#event-log) on. Your stations and the log are in
+`%LOCALAPPDATA%\SDR-Console`. If you used the automatic installer before, your stations are copied from it once. Use one of the two at a time: together they get
+different addresses, and the browser keeps settings per address.
+
+To update, double-click a newer `SDR-Console.exe`; it replaces the one that runs. To remove it, switch off *Starten bij aanmelden*, choose
+*Stoppen*, and delete the file and that folder. Building it yourself: `bash windows/build.sh` (needs [Go](https://go.dev/dl/)), or take it from the
+artifacts of the workflow *windows-exe* on GitHub.
 
 ### By hand on Windows
 

@@ -1,0 +1,50 @@
+# Builds SDR-Console.exe and tests it on Windows. The file itself: Actions > this run > Artifacts > SDR-Console.
+name: windows-exe
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build SDR-Console.exe
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: { go-version-file: windows/go.mod, cache-dependency-path: windows/go.sum }
+      - run: bash windows/build.sh
+      - run: cd windows && test -z "$(gofmt -l .)" && go vet . && GOOS=windows go vet . && sha256sum dist/SDR-Console.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: SDR-Console, path: windows/dist/SDR-Console.exe, if-no-files-found: error }
+  test:
+    name: ${{ matrix.name }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Server and options, run: 'node windows/test.mjs' }
+          - { name: Double-click and menu, run: 'powershell -NoProfile -ExecutionPolicy Bypass -File windows/test-window.ps1 -Shots shots' }
+          - name: Console in Chrome with a simulated dongle
+            run: |
+              npm install --no-save playwright-core@1
+              (windows/dist/SDR-Console.exe --no-browser --log --data v3/.run &)
+              for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8765/index.html && break; sleep 0.5; done
+              node v3/test/smoke.mjs http://localhost:8765/index.html
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run: { shell: bash }
+    steps:
+      - run: git config --global core.autocrlf false && git config --global core.eol lf      # the test compares the files with those in the exe
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: SDR-Console, path: windows/dist }
+      - run: ${{ matrix.run }}
+        env: { PSModulePath: '' }
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.name == 'Double-click and menu'
+        with: { name: pictures, path: shots, if-no-files-found: ignore }
